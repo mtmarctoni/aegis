@@ -1,0 +1,153 @@
+import { stat } from 'node:fs/promises'
+
+import yaml from 'js-yaml'
+
+import type { AegisConfig, ModuleResult, ProjectEnv } from '../types.js'
+import { SUSPICIOUS_URL_PATTERNS } from '../utils/patterns.js'
+import { beginModule, createFinding, finishModule } from '../utils/modules.js'
+import { exists, readFile, readJSON } from '../utils/fs.js'
+import { matchesIgnorePattern, readGitignoreFiles, relativeToRoot } from '../utils/project.js'
+
+interface PackageLockFile {
+  packages?: Record<string, { integrity?: string; resolved?: string }>
+}
+
+interface PnpmLockFile {
+  packages?: Record<string, { resolution?: { integrity?: string; tarball?: string } }>
+}
+
+export async function runLockfile(env: ProjectEnv, config: AegisConfig): Promise<ModuleResult> {
+  const startTime = beginModule()
+  const findings: ModuleResult['findings'] = []
+
+  if (!env.lockfile || !env.lockfilePath) {
+    findings.push(
+      createFinding(config, 'lockfile', {
+        id: 'LF-001',
+        severity: 'error',
+        title: 'No lockfile found',
+        description: 'No supported lockfile was found. Commit a lockfile so installs are deterministic and auditable.',
+      }),
+    )
+    return finishModule({ id: 'lockfile', startTime, findings })
+  }
+
+  const lockfileName = env.lockfile
+  const lockfilePath = env.lockfilePath
+
+  const gitignores = await readGitignoreFiles(env.root)
+  const ignoredBy = gitignores.find(({ path, content }) =>
+    content
+      .split(/\r?\n/)
+      .some((line) => matchesIgnorePattern(relativeToRoot(env.root, lockfilePath), line)),
+  )
+
+  if (ignoredBy) {
+    findings.push(
+      createFinding(config, 'lockfile', {
+        id: 'LF-002',
+        severity: 'error',
+        title: 'Lockfile is ignored by git',
+        description: 'The active lockfile matches a .gitignore rule, which prevents deterministic installs from being shared in version control.',
+        file: relativeToRoot(env.root, ignoredBy.path),
+      }),
+    )
+  }
+
+  try {
+    const [packageJsonStat, lockfileStat] = await Promise.all([stat(env.packageJsonPath), stat(lockfilePath)])
+    if (lockfileStat.mtimeMs < packageJsonStat.mtimeMs) {
+      findings.push(
+        createFinding(config, 'lockfile', {
+          id: 'LF-003',
+          severity: 'warn',
+          title: 'Lockfile may be out of sync with package.json',
+          description: 'The lockfile is older than package.json. Reinstall dependencies to refresh the lockfile before shipping changes.',
+          file: lockfileName,
+        }),
+      )
+    }
+  } catch {
+    // Ignore stat failures here; other checks still provide signal.
+  }
+
+  const lockfileText = await readFile(lockfilePath)
+  const suspiciousLines = lockfileText
+    .split(/\r?\n/)
+    .map((line, index) => ({ line, lineNumber: index + 1 }))
+    .filter(({ line }) => SUSPICIOUS_URL_PATTERNS.some((pattern) => pattern.test(line)))
+
+  if (suspiciousLines.length > 0) {
+    const first = suspiciousLines[0]
+    if (first) {
+      findings.push(
+        createFinding(config, 'lockfile', {
+          id: 'LF-004',
+          severity: 'error',
+          title: 'Suspicious URL found in lockfile',
+          description: `Found ${suspiciousLines.length} suspicious URL reference(s) in the lockfile. Registry bypasses and direct git/file links should be audited carefully.`,
+          file: lockfileName,
+          line: first.lineNumber,
+        }),
+      )
+    }
+  }
+
+  if (lockfileName === 'package-lock.json') {
+    const lockfile = (await readJSON(lockfilePath)) as PackageLockFile
+    const missingIntegrity = Object.entries(lockfile.packages ?? {})
+      .filter(([entryKey, pkg]) => entryKey.length > 0 && pkg.resolved?.startsWith('file:') !== true && !pkg.integrity)
+      .length
+
+    if (missingIntegrity > 0) {
+      findings.push(
+        createFinding(config, 'lockfile', {
+          id: 'LF-005',
+          severity: 'warn',
+          title: 'Packages are missing integrity hashes',
+          description: `${missingIntegrity} package-lock entries do not include an integrity hash. Integrity hashes are required to verify downloaded tarballs.`,
+          file: lockfileName,
+        }),
+      )
+    }
+  }
+
+  if (lockfileName === 'pnpm-lock.yaml' && (await exists(lockfilePath))) {
+    const lockfile = yaml.load(lockfileText) as PnpmLockFile
+    const missingIntegrity = Object.values(lockfile.packages ?? {}).filter((pkg) => !pkg.resolution?.integrity).length
+    if (missingIntegrity > 0) {
+      findings.push(
+        createFinding(config, 'lockfile', {
+          id: 'LF-005',
+          severity: 'warn',
+          title: 'Packages are missing integrity hashes',
+          description: `${missingIntegrity} pnpm lockfile entries do not include an integrity hash.`,
+          file: lockfileName,
+        }),
+      )
+    }
+  }
+
+  const exoticLines = lockfileText
+    .split(/\r?\n/)
+    .map((line, index) => ({ line, lineNumber: index + 1 }))
+    .filter(({ line }) => /(resolved:|version:).*(git\+https|git\+ssh|file:|link:|https?:\/\/.*\.tgz)/.test(line))
+
+  if (exoticLines.length > 0) {
+    const first = exoticLines[0]
+    if (first) {
+      findings.push(
+        createFinding(config, 'lockfile', {
+          id: 'LF-006',
+          severity: 'error',
+          title: 'Exotic dependency source found in lockfile',
+          description: `Found ${exoticLines.length} lockfile entries resolved from git, file, link, or tarball URLs. These bypass the registry publication flow and should be reviewed manually.`,
+          file: lockfileName,
+          line: first.lineNumber,
+        }),
+      )
+    }
+  }
+
+  return finishModule({ id: 'lockfile', startTime, findings })
+}

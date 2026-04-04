@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aegis Report</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1020;
+        --panel: #121931;
+        --panel-border: rgba(255, 255, 255, 0.08);
+        --text: #edf2ff;
+        --muted: #93a1c9;
+        --error: #ff6b6b;
+        --warn: #ffd166;
+        --info: #7bdff2;
+        --pass: #80ed99;
+        --accent: #8f7cff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: radial-gradient(circle at top, #172149 0%, var(--bg) 55%);
+        color: var(--text);
+        font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+
+      main {
+        width: min(1100px, calc(100vw - 32px));
+        margin: 32px auto 64px;
+      }
+
+      .hero,
+      .panel {
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        border: 1px solid var(--panel-border);
+        border-radius: 20px;
+        backdrop-filter: blur(20px);
+      }
+
+      .hero {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: 220px 1fr;
+        padding: 28px;
+      }
+
+      .score-ring {
+        width: 220px;
+        height: 220px;
+      }
+
+      .score-ring text {
+        fill: var(--text);
+        text-anchor: middle;
+      }
+
+      .hero-meta h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+
+      .hero-meta p,
+      .muted {
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .summary-grid {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 12px;
+      }
+
+      .summary-card,
+      .finding {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 16px;
+        padding: 14px;
+      }
+
+      .modules {
+        display: grid;
+        gap: 16px;
+        margin-top: 20px;
+      }
+
+      details.panel {
+        overflow: hidden;
+      }
+
+      summary {
+        list-style: none;
+        cursor: pointer;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .findings {
+        display: grid;
+        gap: 12px;
+        padding: 0 20px 20px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .pill.error { background: rgba(255, 107, 107, 0.16); color: var(--error); }
+      .pill.warn { background: rgba(255, 209, 102, 0.16); color: var(--warn); }
+      .pill.info { background: rgba(123, 223, 242, 0.16); color: var(--info); }
+      .pill.pass { background: rgba(128, 237, 153, 0.16); color: var(--pass); }
+
+      .finding h3 {
+        margin: 10px 0 8px;
+        font-size: 18px;
+      }
+
+      .finding code,
+      .meta code {
+        font-family: ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, monospace;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      a { color: #b6a8ff; }
+
+      @media (max-width: 800px) {
+        .hero {
+          grid-template-columns: 1fr;
+          justify-items: center;
+          text-align: center;
+        }
+
+        .score-ring {
+          width: 180px;
+          height: 180px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script>
+      const report = __AEGIS_REPORT_DATA__;
+
+      const radius = 90;
+      const circumference = Math.PI * 2 * radius;
+      const dash = (Math.max(0, Math.min(100, report.score)) / 100) * circumference;
+
+      const severityClass = (value) => String(value || 'info').toLowerCase();
+
+      const escapeHtml = (value) =>
+        String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+
+      const summary = report.summary;
+      const modules = report.modules
+        .map((module) => {
+          const findings = module.findings.length
+            ? module.findings
+                .map((finding) => {
+                  const cwe = finding.cwe
+                    ? `<a href="https://cwe.mitre.org/data/definitions/${escapeHtml(finding.cwe.replace('CWE-', ''))}.html" target="_blank" rel="noreferrer">${escapeHtml(finding.cwe)}</a>`
+                    : '';
+                  return `
+                    <article class="finding">
+                      <span class="pill ${severityClass(finding.severity)}">${escapeHtml(finding.severity)}</span>
+                      <h3>${escapeHtml(finding.id)} · ${escapeHtml(finding.title)}</h3>
+                      <p>${escapeHtml(finding.description)}</p>
+                      <div class="meta">
+                        ${finding.file ? `<span><code>${escapeHtml(finding.file)}${finding.line ? `:${finding.line}` : ''}</code></span>` : ''}
+                        ${cwe ? `<span>${cwe}</span>` : ''}
+                        ${finding.fix ? `<span>Fix: ${escapeHtml(finding.fix.summary)}</span>` : ''}
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')
+            : '<article class="finding"><span class="pill pass">pass</span><h3>No findings</h3><p>This module completed without reporting any findings.</p></article>';
+
+          return `
+            <details class="panel" ${module.findings.some((finding) => finding.severity === 'error') ? 'open' : ''}>
+              <summary>
+                <div>
+                  <strong>${escapeHtml(module.displayName)}</strong>
+                  <div class="muted">${module.findings.length} findings · ${module.durationMs} ms${module.skipped ? ` · ${escapeHtml(module.skipped)}` : ''}</div>
+                </div>
+                <span class="pill ${severityClass(module.findings[0]?.severity || 'pass')}">${module.id}</span>
+              </summary>
+              <div class="findings">${findings}</div>
+            </details>
+          `;
+        })
+        .join('');
+
+      document.getElementById('app').innerHTML = `
+        <section class="hero">
+          <svg class="score-ring" viewBox="0 0 220 220" role="img" aria-label="Aegis score ${report.score}">
+            <circle cx="110" cy="110" r="90" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="18"></circle>
+            <circle cx="110" cy="110" r="90" fill="none" stroke="url(#accent)" stroke-width="18" stroke-linecap="round" transform="rotate(-90 110 110)" stroke-dasharray="${dash} ${circumference}"></circle>
+            <defs>
+              <linearGradient id="accent" x1="0" x2="1">
+                <stop offset="0%" stop-color="#7bdff2"></stop>
+                <stop offset="100%" stop-color="#8f7cff"></stop>
+              </linearGradient>
+            </defs>
+            <text x="110" y="98" font-size="42" font-weight="800">${report.score}</text>
+            <text x="110" y="126" font-size="18" opacity="0.8">Grade ${escapeHtml(report.grade)}</text>
+          </svg>
+          <div class="hero-meta">
+            <h1>Aegis ${escapeHtml(report.version)} report</h1>
+            <p>${escapeHtml(report.project.packageJson.name || report.project.root)} · ${escapeHtml(report.project.packageManager)} · ${escapeHtml(new Date(report.timestamp).toLocaleString())}</p>
+            <div class="summary-grid">
+              <div class="summary-card"><strong>${summary.errors}</strong><div class="muted">Errors</div></div>
+              <div class="summary-card"><strong>${summary.warnings}</strong><div class="muted">Warnings</div></div>
+              <div class="summary-card"><strong>${summary.infos}</strong><div class="muted">Info</div></div>
+              <div class="summary-card"><strong>${summary.passes}</strong><div class="muted">Passes</div></div>
+              <div class="summary-card"><strong>${summary.fixable}</strong><div class="muted">Safe fixes</div></div>
+              <div class="summary-card"><strong>${summary.fixableUnsafe}</strong><div class="muted">Unsafe fixes</div></div>
+            </div>
+          </div>
+        </section>
+        <section class="modules">${modules}</section>
+      `;
+    </script>
+  </body>
+</html>
