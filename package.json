@@ -41,7 +41,6 @@
     "ini": "5.0.0",
     "js-yaml": "4.1.1",
     "semver": "7.7.4",
-    "toml": "3.0.0",
     "wrap-ansi": "9.0.2"
   },
   "devDependencies": {
