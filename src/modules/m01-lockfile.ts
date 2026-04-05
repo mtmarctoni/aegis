@@ -1,4 +1,6 @@
 import { stat } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { promisify } from "node:util";
 
 import yaml from "js-yaml";
 
@@ -21,6 +23,56 @@ interface PnpmLockFile {
     string,
     { resolution?: { integrity?: string; tarball?: string } }
   >;
+}
+
+/**
+ * Validates lockfile with --frozen-lockfile flag.
+ * Returns true if lockfile is in sync, false if out of sync, undefined if check failed.
+ */
+async function validateFrozenLockfile(
+  env: ProjectEnv,
+): Promise<{ valid: boolean; error?: string } | undefined> {
+  if (!env.packageManager || env.packageManager === "npm") {
+    // npm doesn't have --frozen-lockfile, it uses --package-lock-only which behaves differently
+    return undefined;
+  }
+
+  const cmd = env.packageManager;
+  const args = ["install", "--frozen-lockfile"];
+
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, {
+      cwd: env.root,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, CI: "true" },
+    });
+
+    let stderr = "";
+    child.stderr?.on("data", (data) => {
+      stderr += data.toString();
+    });
+
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve({ valid: true });
+      } else {
+        resolve({
+          valid: false,
+          error: stderr.trim() || "Lockfile out of sync with package.json",
+        });
+      }
+    });
+
+    child.on("error", () => {
+      resolve(undefined);
+    });
+
+    // Timeout after 30 seconds
+    setTimeout(() => {
+      child.kill();
+      resolve(undefined);
+    }, 30000);
+  });
 }
 
 export async function runLockfile(
@@ -120,6 +172,34 @@ export async function runLockfile(
     }
   } catch {
     // Ignore stat failures here; other checks still provide signal.
+  }
+
+  // Strict lockfile validation with --frozen-lockfile
+  // This is the gold standard for lockfile validation
+  const frozenCheck = await validateFrozenLockfile(env);
+  if (frozenCheck !== undefined) {
+    if (!frozenCheck.valid) {
+      findings.push(
+        createFinding(config, "lockfile", {
+          id: "LF-003-FROZEN",
+          severity: "error",
+          title: "Lockfile is out of sync with package.json",
+          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${env.packageManager} install" to update the lockfile before shipping changes.`,
+          file: lockfileName,
+        }),
+      );
+    } else {
+      // PASS: Lockfile passes frozen-lockfile validation
+      findings.push(
+        createFinding(config, "lockfile", {
+          id: "LF-003-FROZEN",
+          severity: "pass",
+          title: "Lockfile is strictly validated",
+          description: `The lockfile passes ${env.packageManager} --frozen-lockfile validation and is in sync with package.json.`,
+          file: lockfileName,
+        }),
+      );
+    }
   }
 
   const lockfileText = await readFile(lockfilePath);

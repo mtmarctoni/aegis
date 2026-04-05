@@ -315,11 +315,17 @@ export async function runNpmrc(
     findings.push(
       createFinding(config, "npmrc", {
         id: "NR-010",
-        severity: "info",
+        severity: "warn",
         title: "Node permission model is not configured",
         description:
-          "Node.js 20+ supports --permission to reduce ambient filesystem and process access. Consider setting node-options=--permission.",
+          "Node.js 20+ supports --permission to reduce ambient filesystem and process access. Enabling this sandboxes dependencies and prevents malicious packages from accessing files or spawning child processes.",
         file: ".npmrc",
+        fix: createSettingFix(
+          env.root,
+          "Added node-options=--permission to .npmrc",
+          "node-options",
+          "--permission",
+        ),
       }),
     );
   }
