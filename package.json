@@ -21,7 +21,7 @@
   "scripts": {
     "build": "esbuild src/cli.ts --bundle --format=cjs --platform=node --target=node20 --outfile=dist/cli.cjs --banner:js='#!/usr/bin/env node' && node postbuild.mjs",
     "dev": "tsx src/cli.ts",
-    "scan": "node ./dist/cli.js scan; exit 0",
+    "scan": "node ./dist/cli.js scan",
     "fix": "node ./dist/cli.js fix",
     "ci-init": "node ./dist/cli.js ci-init",
     "report": "node ./dist/cli.js report",

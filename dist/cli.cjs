@@ -24743,6 +24743,10 @@ program2.command("scan").description("Scan current project for security issues")
   "--fail-on <severity>",
   "Exit 1 if any finding at this severity (default: error)",
   "error"
+).option(
+  "--exit-code-mode <mode>",
+  "Exit code mode: simple|detailed (default: simple)",
+  "simple"
 ).option("--verbose", "Show descriptions for all findings including passes").option("--no-color", "Disable color output").action(async (opts) => {
   try {
     const env2 = await detectProject();
@@ -24781,13 +24785,40 @@ program2.command("scan").description("Scan current project for security issues")
         await writeFile3(opts.output, reportJSON(result));
       }
     }
-    const hasErrors = shouldFailOn(result, normalizeSeverity(opts.failOn));
-    if (hasErrors) {
-      process.exit(1);
+    const failOnSeverity = normalizeSeverity(opts.failOn);
+    const hasErrors = shouldFailOn(result, failOnSeverity);
+    let exitCode;
+    if (opts.exitCodeMode === "detailed") {
+      if (!hasErrors) {
+        exitCode = 0;
+      } else {
+        const failOnRank = SEVERITY_EXIT_RANK[failOnSeverity];
+        const relevantFindings = result.findings.filter(
+          (f2) => SEVERITY_EXIT_RANK[f2.severity] >= failOnRank && f2.severity !== "pass"
+        );
+        const errorCount = relevantFindings.filter(
+          (f2) => f2.severity === "error"
+        ).length;
+        const warnCount = relevantFindings.filter(
+          (f2) => f2.severity === "warn"
+        ).length;
+        const infoCount = relevantFindings.filter(
+          (f2) => f2.severity === "info"
+        ).length;
+        exitCode = Math.min(
+          errorCount * 1 + warnCount * 10 + infoCount * 100,
+          99
+        );
+      }
+    } else {
+      exitCode = hasErrors ? 1 : 0;
+    }
+    if (exitCode > 0) {
+      process.exit(exitCode);
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exit(2);
+    process.exit(100);
   }
 });
 program2.command("fix").description("Auto-fix safe issues; prompt for risky ones").option("--safe-only", "Only apply fixes marked as safe (no prompts)").option("--dry-run", "Show what would be changed without applying").option("--rollback", "Undo the last aegis fix run").action(async (opts) => {
@@ -24803,7 +24834,7 @@ program2.command("fix").description("Auto-fix safe issues; prompt for risky ones
     });
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    process.exitCode = 100;
   }
 });
 program2.command("ci-init").description("Generate CI workflow, Dependabot, and git hooks").option("--workflow", "Generate GitHub Actions workflow only").option("--dependabot", "Generate Dependabot config only").option("--hooks", "Install pre-commit hooks only").action(async (opts) => {
@@ -24817,7 +24848,7 @@ program2.command("ci-init").description("Generate CI workflow, Dependabot, and g
     });
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    process.exitCode = 100;
   }
 });
 program2.command("report").description("Re-render last scan in a different format").option("-f, --format <fmt>", "terminal|json|html", "terminal").option("-o, --output <path>", "Write to file").action(async (opts) => {
@@ -24851,7 +24882,7 @@ program2.command("report").description("Re-render last scan in a different forma
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    process.exitCode = 100;
   }
 });
 program2.command("sbom").description("Export SBOM from the last scan").option("--format <fmt>", "cyclonedx|spdx (default: cyclonedx)", "cyclonedx").option(
@@ -24877,12 +24908,12 @@ program2.command("sbom").description("Export SBOM from the last scan").option("-
     console.log(`Wrote ${opts.format} SBOM to ${opts.output}`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    process.exitCode = 100;
   }
 });
 program2.parseAsync().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 2;
+  process.exitCode = 100;
 });
 /*! Bundled license information:
 

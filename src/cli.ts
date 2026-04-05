@@ -61,6 +61,11 @@ program
     "Exit 1 if any finding at this severity (default: error)",
     "error",
   )
+  .option(
+    "--exit-code-mode <mode>",
+    "Exit code mode: simple|detailed (default: simple)",
+    "simple",
+  )
   .option("--verbose", "Show descriptions for all findings including passes")
   .option("--no-color", "Disable color output")
   .action(async (opts) => {
@@ -110,13 +115,53 @@ program
         }
       }
 
-      const hasErrors = shouldFailOn(result, normalizeSeverity(opts.failOn));
-      if (hasErrors) {
-        process.exit(1);
+      const failOnSeverity = normalizeSeverity(opts.failOn);
+      const hasErrors = shouldFailOn(result, failOnSeverity);
+
+      // Calculate exit code based on mode
+      let exitCode: number;
+      if (opts.exitCodeMode === "detailed") {
+        // Detailed mode: exit code = weighted sum of findings at/above fail-on severity
+        // Exit code 0 = clean (nothing at/above fail-on severity)
+        // Weighted: errors=1, warnings=10, infos=100 per finding
+        if (!hasErrors) {
+          exitCode = 0;
+        } else {
+          // Count findings that meet the fail-on threshold
+          const failOnRank = SEVERITY_EXIT_RANK[failOnSeverity];
+          const relevantFindings = result.findings.filter(
+            (f) =>
+              SEVERITY_EXIT_RANK[f.severity] >= failOnRank &&
+              f.severity !== "pass",
+          );
+
+          const errorCount = relevantFindings.filter(
+            (f) => f.severity === "error",
+          ).length;
+          const warnCount = relevantFindings.filter(
+            (f) => f.severity === "warn",
+          ).length;
+          const infoCount = relevantFindings.filter(
+            (f) => f.severity === "info",
+          ).length;
+
+          exitCode = Math.min(
+            errorCount * 1 + warnCount * 10 + infoCount * 100,
+            99,
+          );
+        }
+      } else {
+        // Simple mode: 0 = clean, 1 = findings at fail-on severity
+        exitCode = hasErrors ? 1 : 0;
+      }
+
+      if (exitCode > 0) {
+        process.exit(exitCode);
       }
     } catch (error) {
+      // Exit code 100 reserved for exceptions in both modes
       console.error(error instanceof Error ? error.message : String(error));
-      process.exit(2);
+      process.exit(100);
     }
   });
 
@@ -140,7 +185,7 @@ program
       });
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 2;
+      process.exitCode = 100;
     }
   });
 
@@ -161,7 +206,7 @@ program
       });
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 2;
+      process.exitCode = 100;
     }
   });
 
@@ -202,7 +247,7 @@ program
       }
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 2;
+      process.exitCode = 100;
     }
   });
 
@@ -234,11 +279,11 @@ program
       console.log(`Wrote ${opts.format} SBOM to ${opts.output}`);
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 2;
+      process.exitCode = 100;
     }
   });
 
 program.parseAsync().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 2;
+  process.exitCode = 100;
 });
