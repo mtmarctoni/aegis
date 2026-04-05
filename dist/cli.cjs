@@ -23354,7 +23354,19 @@ async function runPackageJson(env2, config) {
 // src/modules/m11-repohardening.ts
 var import_node_path15 = __toESM(require("node:path"), 1);
 init_fs();
-var CODEOWNERS_TEMPLATE = "* @security-team\n";
+var CODEOWNERS_TEMPLATE = `# CODEOWNERS defines who must review changes to specific files/paths.
+# GitHub will automatically request reviews from these owners on PRs.
+# Replace @your-username with your GitHub username or team.
+
+# Default owner for all code
+* @your-username
+
+# Examples (uncomment and customize as needed):
+# /src/auth/ @security-team
+# /src/payments/ @payments-team
+# *.config.js @devops-team
+# /docs/ @docs-team
+`;
 var SECURITY_MD_TEMPLATE = `# Security Policy
 
 ## Reporting a vulnerability
@@ -23473,9 +23485,20 @@ async function runRepohardening(env2, config) {
     );
     return finishModule({ id: "repohardening", startTime, findings });
   }
-  const repoMeta = await getRepoMetadata(env2.root, repo.owner, repo.repo, token, config.cacheDir);
+  const repoMeta = await getRepoMetadata(
+    env2.root,
+    repo.owner,
+    repo.repo,
+    token,
+    config.cacheDir
+  );
   const defaultBranch = repoMeta?.default_branch ?? "main";
-  const branchProtection = await getBranchProtection(repo.owner, repo.repo, defaultBranch, token);
+  const branchProtection = await getBranchProtection(
+    repo.owner,
+    repo.repo,
+    defaultBranch,
+    token
+  );
   if (!branchProtection) {
     findings.push(
       createFinding(config, "repohardening", {
@@ -23486,7 +23509,11 @@ async function runRepohardening(env2, config) {
       })
     );
   }
-  const codeScanning = await getCodeScanningAnalyses(repo.owner, repo.repo, token);
+  const codeScanning = await getCodeScanningAnalyses(
+    repo.owner,
+    repo.repo,
+    token
+  );
   if (!codeScanning || codeScanning.length === 0) {
     findings.push(
       createFinding(config, "repohardening", {

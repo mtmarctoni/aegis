@@ -1,0 +1,19 @@
+# CODEOWNERS defines who must review changes to specific files/paths.
+
+# GitHub will automatically request reviews from these owners on PRs.
+
+# Replace @your-username with your GitHub username or team.
+
+# Default owner for all code
+
+- @mtmarctoni
+
+# Examples (uncomment and customize as needed):
+
+# /src/auth/ @security-team
+
+# /src/payments/ @payments-team
+
+# \*.config.js @devops-team
+
+# /docs/ @docs-team
