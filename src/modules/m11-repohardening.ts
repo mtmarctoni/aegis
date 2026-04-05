@@ -27,6 +27,16 @@ const CODEOWNERS_TEMPLATE = `# CODEOWNERS defines who must review changes to spe
 `;
 const SECURITY_MD_TEMPLATE = `# Security Policy\n\n## Reporting a vulnerability\n\nPlease report suspected vulnerabilities privately to the maintainers before opening a public issue. Include reproduction steps, impact, and any proposed mitigations if available.\n`;
 
+const DEPENDABOT_TEMPLATE = `version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+`;
+
 export async function runRepohardening(
   env: ProjectEnv,
   config: AegisConfig,
@@ -136,6 +146,14 @@ export async function runRepohardening(
         title: "No automated dependency update config was found",
         description:
           "Dependabot or Renovate should be enabled so security updates do not stall indefinitely.",
+        fix: createTextFileFix({
+          root: env.root,
+          file: ".github/dependabot.yml",
+          safe: true,
+          summary: "Created .github/dependabot.yml",
+          createIfMissing: true,
+          transform: () => DEPENDABOT_TEMPLATE,
+        }),
       }),
     );
   }

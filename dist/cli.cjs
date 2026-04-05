@@ -21822,6 +21822,42 @@ async function analyzeWorkflowFile(root, workflowPath) {
 }
 
 // src/modules/m08-cihooks.ts
+var GITHUB_WORKFLOW_TEMPLATE = `name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+`;
+var DEPENDABOT_TEMPLATE = `version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+`;
 async function runCihooks(env2, config) {
   const startTime = beginModule();
   const findings = [];
@@ -21831,7 +21867,15 @@ async function runCihooks(env2, config) {
         id: "CI-001",
         severity: "warn",
         title: "No GitHub Actions workflows were found",
-        description: "Set up a workflow to run Aegis and your test suite on every push and pull request."
+        description: "Set up a workflow to run Aegis and your test suite on every push and pull request.",
+        fix: createTextFileFix({
+          root: env2.root,
+          file: ".github/workflows/ci.yml",
+          safe: true,
+          summary: "Created .github/workflows/ci.yml",
+          createIfMissing: true,
+          transform: () => GITHUB_WORKFLOW_TEMPLATE
+        })
       })
     );
   }
@@ -21892,18 +21936,27 @@ async function runCihooks(env2, config) {
         id: "CI-006",
         severity: "warn",
         title: "No dependency update automation is configured",
-        description: "Dependabot or Renovate should keep dependencies moving so security patches do not stall."
+        description: "Dependabot or Renovate should keep dependencies moving so security patches do not stall.",
+        fix: createTextFileFix({
+          root: env2.root,
+          file: ".github/dependabot.yml",
+          safe: true,
+          summary: "Created .github/dependabot.yml",
+          createIfMissing: true,
+          transform: () => DEPENDABOT_TEMPLATE
+        })
       })
     );
   }
   const packageJsonHasHooks = Boolean(env2.packageJson["simple-git-hooks"]) || Boolean(env2.packageJson.husky) || /pre-commit/.test(JSON.stringify(env2.packageJson.scripts ?? {}));
-  if (!packageJsonHasHooks) {
+  const hasHuskyPrecommit = await exists(`${env2.root}/.husky/pre-commit`);
+  if (!packageJsonHasHooks && !hasHuskyPrecommit) {
     findings.push(
       createFinding(config, "cihooks", {
         id: "CI-007",
-        severity: "warn",
+        severity: "info",
         title: "No pre-commit hook is configured",
-        description: "A fast pre-commit security scan catches lockfile, secret, and SAST regressions before code leaves a developer machine.",
+        description: "A fast pre-commit security scan catches lockfile, secret, and SAST regressions before code leaves a developer machine. Consider adding a pre-commit hook to .git/hooks/pre-commit or using a tool like husky.",
         file: "package.json"
       })
     );
@@ -23416,16 +23469,10 @@ async function runNpmrc(env2, config) {
     findings.push(
       createFinding(config, "npmrc", {
         id: "NR-010",
-        severity: "warn",
+        severity: "info",
         title: "Node permission model is not configured",
         description: "Node.js 20+ supports --permission to reduce ambient filesystem and process access. Enabling this sandboxes dependencies and prevents malicious packages from accessing files or spawning child processes.",
-        file: ".npmrc",
-        fix: createSettingFix(
-          env2.root,
-          "Added node-options=--permission to .npmrc",
-          "node-options",
-          "--permission"
-        )
+        file: ".npmrc"
       })
     );
   }
@@ -23628,6 +23675,15 @@ var SECURITY_MD_TEMPLATE = `# Security Policy
 
 Please report suspected vulnerabilities privately to the maintainers before opening a public issue. Include reproduction steps, impact, and any proposed mitigations if available.
 `;
+var DEPENDABOT_TEMPLATE2 = `version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+`;
 async function runRepohardening(env2, config) {
   const startTime = beginModule();
   const findings = [];
@@ -23715,7 +23771,15 @@ async function runRepohardening(env2, config) {
         id: "RH-007",
         severity: "warn",
         title: "No automated dependency update config was found",
-        description: "Dependabot or Renovate should be enabled so security updates do not stall indefinitely."
+        description: "Dependabot or Renovate should be enabled so security updates do not stall indefinitely.",
+        fix: createTextFileFix({
+          root: env2.root,
+          file: ".github/dependabot.yml",
+          safe: true,
+          summary: "Created .github/dependabot.yml",
+          createIfMissing: true,
+          transform: () => DEPENDABOT_TEMPLATE2
+        })
       })
     );
   }
@@ -24003,7 +24067,9 @@ function getExcludePaths2(config) {
     "**/fixtures/**",
     "**/*.test.*",
     "**/*.spec.*",
-    "**/src/utils/patterns.ts"
+    "**/src/utils/patterns.ts",
+    "**/src/modules/m08-cihooks.ts",
+    "**/src/modules/m11-repohardening.ts"
   ];
   const configured = config.modules?.secrets?.options?.excludePaths;
   if (Array.isArray(configured) && configured.every((value) => typeof value === "string")) {

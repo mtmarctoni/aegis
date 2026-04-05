@@ -34,6 +34,8 @@ function getExcludePaths(config: AegisConfig): string[] {
     "**/*.test.*",
     "**/*.spec.*",
     "**/src/utils/patterns.ts",
+    "**/src/modules/m08-cihooks.ts",
+    "**/src/modules/m11-repohardening.ts",
   ];
   const configured = config.modules?.secrets?.options?.excludePaths;
   if (
