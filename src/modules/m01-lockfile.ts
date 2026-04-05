@@ -4,7 +4,12 @@ import { promisify } from "node:util";
 
 import yaml from "js-yaml";
 
-import type { AegisConfig, ModuleResult, ProjectEnv } from "../types.js";
+import type {
+  AegisConfig,
+  FixAction,
+  ModuleResult,
+  ProjectEnv,
+} from "../types.js";
 import { SUSPICIOUS_URL_PATTERNS } from "../utils/patterns.js";
 import { beginModule, createFinding, finishModule } from "../utils/modules.js";
 import { exists, readFile, readJSON } from "../utils/fs.js";
@@ -179,13 +184,42 @@ export async function runLockfile(
   const frozenCheck = await validateFrozenLockfile(env);
   if (frozenCheck !== undefined) {
     if (!frozenCheck.valid) {
+      const packageManager = env.packageManager ?? "pnpm";
+      const installCmd =
+        packageManager === "npm" ? "npm install" : "pnpm install";
+
+      const fixAction: FixAction = {
+        safe: true,
+        summary: `Run "${installCmd}" to sync lockfile with package.json`,
+        apply: async () => {
+          return new Promise<void>((resolve, reject) => {
+            const child = spawn(packageManager, ["install"], {
+              cwd: env.root,
+              stdio: "inherit",
+            });
+            child.on("close", (code) => {
+              if (code === 0) {
+                resolve();
+              } else {
+                reject(new Error(`Failed to run ${installCmd}`));
+              }
+            });
+            child.on("error", reject);
+          });
+        },
+        rollback: async () => {
+          // Cannot automatically rollback lockfile changes
+        },
+      };
+
       findings.push(
         createFinding(config, "lockfile", {
           id: "LF-003-FROZEN",
           severity: "error",
           title: "Lockfile is out of sync with package.json",
-          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${env.packageManager} install" to update the lockfile before shipping changes.`,
+          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${installCmd}" to update the lockfile before shipping changes.`,
           file: lockfileName,
+          fix: fixAction,
         }),
       );
     } else {

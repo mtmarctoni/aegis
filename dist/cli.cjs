@@ -22995,13 +22995,38 @@ async function runLockfile(env2, config) {
   const frozenCheck = await validateFrozenLockfile(env2);
   if (frozenCheck !== void 0) {
     if (!frozenCheck.valid) {
+      const packageManager = env2.packageManager ?? "pnpm";
+      const installCmd = packageManager === "npm" ? "npm install" : "pnpm install";
+      const fixAction = {
+        safe: true,
+        summary: `Run "${installCmd}" to sync lockfile with package.json`,
+        apply: async () => {
+          return new Promise((resolve, reject) => {
+            const child = (0, import_node_child_process3.spawn)(packageManager, ["install"], {
+              cwd: env2.root,
+              stdio: "inherit"
+            });
+            child.on("close", (code) => {
+              if (code === 0) {
+                resolve();
+              } else {
+                reject(new Error(`Failed to run ${installCmd}`));
+              }
+            });
+            child.on("error", reject);
+          });
+        },
+        rollback: async () => {
+        }
+      };
       findings.push(
         createFinding(config, "lockfile", {
           id: "LF-003-FROZEN",
           severity: "error",
           title: "Lockfile is out of sync with package.json",
-          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${env2.packageManager} install" to update the lockfile before shipping changes.`,
-          file: lockfileName
+          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${installCmd}" to update the lockfile before shipping changes.`,
+          file: lockfileName,
+          fix: fixAction
         })
       );
     } else {
