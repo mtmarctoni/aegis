@@ -7,30 +7,31 @@ export default {
         minWeeklyDownloads: 500,
         maxPackageAgeDays: 1,
         checkMaintainerCount: true,
+        trustedPackages: ["esbuild"],
       },
     },
     vulnscan: {
       options: {
-        severity: 'high',
-        databases: ['npm', 'osv', 'sonatype'],
+        severity: "high",
+        databases: ["npm", "osv", "sonatype"],
       },
     },
     secrets: {
       options: {
-        scanPaths: ['src', 'lib', 'app'],
-        excludePaths: ['**/*.test.ts', '**/*.spec.ts', '**/fixtures/**'],
+        scanPaths: ["src", "lib", "app"],
+        excludePaths: ["**/*.test.ts", "**/*.spec.ts", "**/fixtures/**"],
       },
     },
     sast: {
       options: {
-        scanPaths: ['src', 'lib'],
-        excludePaths: ['**/*.test.ts'],
+        scanPaths: ["src", "lib"],
+        excludePaths: ["**/*.test.ts"],
       },
     },
     license: {
       options: {
-        blocklist: ['GPL-2.0', 'GPL-3.0', 'AGPL-3.0'],
-        allowlist: ['MIT', 'Apache-2.0', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause'],
+        blocklist: ["GPL-2.0", "GPL-3.0", "AGPL-3.0"],
+        allowlist: ["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"],
       },
     },
     dephealth: {
@@ -55,8 +56,8 @@ export default {
   },
   ignore: [],
   ci: {
-    failOnSeverity: 'error',
+    failOnSeverity: "error",
     generateWorkflow: true,
     generateDependabot: true,
   },
-}
+};

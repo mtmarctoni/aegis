@@ -12,6 +12,7 @@ import { batchPackageInfo, batchWeeklyDownloads } from "../utils/registry.js";
 import {
   getDirectDependencies,
   packageHasInstallScript,
+  getTrustedPackages,
 } from "../utils/project.js";
 
 function levenshtein(left: string, right: string): number {
@@ -98,6 +99,18 @@ export async function runSupplychain(
     env.packageJson.name.startsWith("@")
       ? env.packageJson.name.split("/")[0]
       : undefined;
+
+  // Get trusted packages that can run install scripts
+  const trustedPackages = getTrustedPackages(env);
+
+  // Also add packages from aegis config
+  const configTrustedPackages = config.modules?.supplychain?.options
+    ?.trustedPackages as string[] | undefined;
+  if (configTrustedPackages && Array.isArray(configTrustedPackages)) {
+    for (const pkg of configTrustedPackages) {
+      trustedPackages.add(pkg);
+    }
+  }
 
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
@@ -214,13 +227,16 @@ export async function runSupplychain(
       );
     }
 
-    if (packageHasInstallScript(versionInfo)) {
+    if (
+      packageHasInstallScript(versionInfo) &&
+      !trustedPackages.has(dependency.name)
+    ) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-006",
           severity: "error",
           title: `${dependency.name} runs install-time scripts`,
-          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully.`,
+          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Add to package.json pnpm.onlyBuiltDependencies or supplychain.trustedPackages in aegis.config.js to allow.`,
           file: "package.json",
         }),
       );

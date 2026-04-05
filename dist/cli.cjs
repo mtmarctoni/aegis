@@ -19274,11 +19274,13 @@ function getDirectDependencies(env2) {
     if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
       return [];
     }
-    return Object.entries(entries).map(([name, version]) => ({
-      name,
-      version,
-      section
-    }));
+    return Object.entries(entries).map(
+      ([name, version]) => ({
+        name,
+        version,
+        section
+      })
+    );
   });
 }
 function parseNpmPackageEntryKey(entryKey) {
@@ -19302,7 +19304,9 @@ function normalizeRepository(repository) {
 async function listInstalledPackages(env2) {
   if (env2.lockfilePath && env2.lockfile === "package-lock.json" && await exists(env2.lockfilePath)) {
     const lockfile = await readJSON(env2.lockfilePath);
-    const directNames2 = new Set(getDirectDependencies(env2).map((dependency) => dependency.name));
+    const directNames2 = new Set(
+      getDirectDependencies(env2).map((dependency) => dependency.name)
+    );
     const packages2 = [];
     for (const [entryKey, value] of Object.entries(lockfile.packages ?? {})) {
       if (entryKey.length === 0 || !value.version) {
@@ -19326,7 +19330,9 @@ async function listInstalledPackages(env2) {
   }
   if (env2.lockfilePath && env2.lockfile === "pnpm-lock.yaml" && await exists(env2.lockfilePath)) {
     const lockfile = jsYaml.load(await readFile(env2.lockfilePath));
-    const directNames2 = new Set(getDirectDependencies(env2).map((dependency) => dependency.name));
+    const directNames2 = new Set(
+      getDirectDependencies(env2).map((dependency) => dependency.name)
+    );
     const packages2 = [];
     for (const [entryKey, value] of Object.entries(lockfile.packages ?? {})) {
       const cleaned = entryKey.replace(/^\//, "");
@@ -19350,14 +19356,21 @@ async function listInstalledPackages(env2) {
       return packages2;
     }
   }
-  const directNames = new Set(getDirectDependencies(env2).map((dependency) => dependency.name));
-  const packageFiles = await glob(["node_modules/*/package.json", "node_modules/@*/*/package.json"], {
-    cwd: env2.root,
-    ignore: ["**/node_modules/**/node_modules/**"]
-  });
+  const directNames = new Set(
+    getDirectDependencies(env2).map((dependency) => dependency.name)
+  );
+  const packageFiles = await glob(
+    ["node_modules/*/package.json", "node_modules/@*/*/package.json"],
+    {
+      cwd: env2.root,
+      ignore: ["**/node_modules/**/node_modules/**"]
+    }
+  );
   const packages = await Promise.all(
     packageFiles.map(async (file) => {
-      const packageJson = await readJSON(import_node_path6.default.resolve(env2.root, file));
+      const packageJson = await readJSON(
+        import_node_path6.default.resolve(env2.root, file)
+      );
       if (!packageJson.name || !packageJson.version) {
         return void 0;
       }
@@ -19373,7 +19386,9 @@ async function listInstalledPackages(env2) {
       };
     })
   );
-  return packages.filter((value) => value !== void 0);
+  return packages.filter(
+    (value) => value !== void 0
+  );
 }
 function parseGitHubRepo(input2) {
   const repository = normalizeRepository(input2);
@@ -19396,7 +19411,9 @@ function parseGitHubRepo(input2) {
 }
 async function listTrackedFiles(root, files) {
   try {
-    const { stdout } = await execFileAsync2("git", ["ls-files", ...files], { cwd: root });
+    const { stdout } = await execFileAsync2("git", ["ls-files", ...files], {
+      cwd: root
+    });
     return stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   } catch {
     return [];
@@ -19408,7 +19425,10 @@ async function readGitignoreFiles(root) {
   while (true) {
     const gitignorePath = import_node_path6.default.join(current, ".gitignore");
     if (await exists(gitignorePath)) {
-      results.push({ path: gitignorePath, content: await readFile(gitignorePath) });
+      results.push({
+        path: gitignorePath,
+        content: await readFile(gitignorePath)
+      });
     }
     const parent = import_node_path6.default.dirname(current);
     if (parent === current) {
@@ -19439,7 +19459,9 @@ function packageSpecLooksPinned(spec) {
   return /^\d+\.\d+\.\d+(?:[-+].+)?$/.test(spec);
 }
 function extractInstalledVersion(packageName, env2, installedPackages) {
-  const installed = installedPackages.find((item) => item.name === packageName && item.direct);
+  const installed = installedPackages.find(
+    (item) => item.name === packageName && item.direct
+  );
   if (installed) {
     return installed.version;
   }
@@ -19450,7 +19472,19 @@ function extractInstalledVersion(packageName, env2, installedPackages) {
 }
 function packageHasInstallScript(versionInfo) {
   const scripts = versionInfo?.scripts ?? {};
-  return ["preinstall", "install", "postinstall"].some((name) => typeof scripts[name] === "string");
+  return ["preinstall", "install", "postinstall"].some(
+    (name) => typeof scripts[name] === "string"
+  );
+}
+function getTrustedPackages(env2) {
+  const trusted = /* @__PURE__ */ new Set();
+  const pnpmConfig = env2.packageJson["pnpm"];
+  if (pnpmConfig?.onlyBuiltDependencies && Array.isArray(pnpmConfig.onlyBuiltDependencies)) {
+    for (const pkg of pnpmConfig.onlyBuiltDependencies) {
+      trusted.add(pkg);
+    }
+  }
+  return trusted;
 }
 
 // src/utils/modules.ts
@@ -22841,7 +22875,43 @@ async function runLicense(env2, config) {
 
 // src/modules/m01-lockfile.ts
 var import_promises5 = require("node:fs/promises");
+var import_node_child_process3 = require("node:child_process");
 init_fs();
+async function validateFrozenLockfile(env2) {
+  if (!env2.packageManager || env2.packageManager === "npm") {
+    return void 0;
+  }
+  const cmd = env2.packageManager;
+  const args = ["install", "--frozen-lockfile"];
+  return new Promise((resolve) => {
+    const child = (0, import_node_child_process3.spawn)(cmd, args, {
+      cwd: env2.root,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, CI: "true" }
+    });
+    let stderr = "";
+    child.stderr?.on("data", (data) => {
+      stderr += data.toString();
+    });
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve({ valid: true });
+      } else {
+        resolve({
+          valid: false,
+          error: stderr.trim() || "Lockfile out of sync with package.json"
+        });
+      }
+    });
+    child.on("error", () => {
+      resolve(void 0);
+    });
+    setTimeout(() => {
+      child.kill();
+      resolve(void 0);
+    }, 3e4);
+  });
+}
 async function runLockfile(env2, config) {
   const startTime = beginModule();
   const findings = [];
@@ -22921,6 +22991,30 @@ async function runLockfile(env2, config) {
       );
     }
   } catch {
+  }
+  const frozenCheck = await validateFrozenLockfile(env2);
+  if (frozenCheck !== void 0) {
+    if (!frozenCheck.valid) {
+      findings.push(
+        createFinding(config, "lockfile", {
+          id: "LF-003-FROZEN",
+          severity: "error",
+          title: "Lockfile is out of sync with package.json",
+          description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${env2.packageManager} install" to update the lockfile before shipping changes.`,
+          file: lockfileName
+        })
+      );
+    } else {
+      findings.push(
+        createFinding(config, "lockfile", {
+          id: "LF-003-FROZEN",
+          severity: "pass",
+          title: "Lockfile is strictly validated",
+          description: `The lockfile passes ${env2.packageManager} --frozen-lockfile validation and is in sync with package.json.`,
+          file: lockfileName
+        })
+      );
+    }
   }
   const lockfileText = await readFile(lockfilePath);
   const suspiciousLines = lockfileText.split(/\r?\n/).map((line, index) => ({ line, lineNumber: index + 1 })).filter(
@@ -23297,10 +23391,16 @@ async function runNpmrc(env2, config) {
     findings.push(
       createFinding(config, "npmrc", {
         id: "NR-010",
-        severity: "info",
+        severity: "warn",
         title: "Node permission model is not configured",
-        description: "Node.js 20+ supports --permission to reduce ambient filesystem and process access. Consider setting node-options=--permission.",
-        file: ".npmrc"
+        description: "Node.js 20+ supports --permission to reduce ambient filesystem and process access. Enabling this sandboxes dependencies and prevents malicious packages from accessing files or spawning child processes.",
+        file: ".npmrc",
+        fix: createSettingFix(
+          env2.root,
+          "Added node-options=--permission to .npmrc",
+          "node-options",
+          "--permission"
+        )
       })
     );
   }
@@ -24124,6 +24224,13 @@ async function runSupplychain(env2, config) {
     config.modules?.supplychain?.options?.maxPackageAgeDays ?? 7
   );
   const projectScope = typeof env2.packageJson.name === "string" && env2.packageJson.name.startsWith("@") ? env2.packageJson.name.split("/")[0] : void 0;
+  const trustedPackages = getTrustedPackages(env2);
+  const configTrustedPackages = config.modules?.supplychain?.options?.trustedPackages;
+  if (configTrustedPackages && Array.isArray(configTrustedPackages)) {
+    for (const pkg of configTrustedPackages) {
+      trustedPackages.add(pkg);
+    }
+  }
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
     const weeklyDownloads = downloadsByName[dependency.name];
@@ -24205,13 +24312,13 @@ async function runSupplychain(env2, config) {
         })
       );
     }
-    if (packageHasInstallScript(versionInfo)) {
+    if (packageHasInstallScript(versionInfo) && !trustedPackages.has(dependency.name)) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-006",
           severity: "error",
           title: `${dependency.name} runs install-time scripts`,
-          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully.`,
+          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Add to package.json pnpm.onlyBuiltDependencies or supplychain.trustedPackages in aegis.config.js to allow.`,
           file: "package.json"
         })
       );
@@ -24232,7 +24339,7 @@ async function runSupplychain(env2, config) {
 }
 
 // src/modules/m07-vulnscan.ts
-var import_node_child_process3 = require("node:child_process");
+var import_node_child_process4 = require("node:child_process");
 var import_node_util3 = require("node:util");
 
 // src/utils/osv.ts
@@ -24263,7 +24370,7 @@ async function queryOsvBatch(root, packages, cachePath = DEFAULT_CACHE_PATH) {
 }
 
 // src/modules/m07-vulnscan.ts
-var execFileAsync3 = (0, import_node_util3.promisify)(import_node_child_process3.execFile);
+var execFileAsync3 = (0, import_node_util3.promisify)(import_node_child_process4.execFile);
 function severityFromAudit(value) {
   switch (value) {
     case "critical":
