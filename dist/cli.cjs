@@ -2406,8 +2406,8 @@ Expecting one of '${allowedValues.join("', '")}'`);
             if (index < this.args.length) {
               value = this.args.slice(index);
               if (declaredArg.parseArg) {
-                value = value.reduce((processed, v) => {
-                  return myParseArg(declaredArg, v, processed);
+                value = value.reduce((processed, v2) => {
+                  return myParseArg(declaredArg, v2, processed);
                 }, declaredArg.defaultValue);
               }
             } else if (value === void 0) {
@@ -6651,10 +6651,10 @@ var require_fill_range = __commonJS({
       let negatives = "";
       let result;
       if (parts.positives.length) {
-        positives = parts.positives.map((v) => toMaxLen(String(v), maxLen)).join("|");
+        positives = parts.positives.map((v2) => toMaxLen(String(v2), maxLen)).join("|");
       }
       if (parts.negatives.length) {
-        negatives = `-(${prefix}${parts.negatives.map((v) => toMaxLen(String(v), maxLen)).join("|")})`;
+        negatives = `-(${prefix}${parts.negatives.map((v2) => toMaxLen(String(v2), maxLen)).join("|")})`;
       }
       if (positives && negatives) {
         result = `${positives}|${negatives}`;
@@ -7951,7 +7951,7 @@ var require_parse2 = __commonJS({
       try {
         new RegExp(value);
       } catch (ex) {
-        return args.map((v) => utils.escapeRegex(v)).join("..");
+        return args.map((v2) => utils.escapeRegex(v2)).join("..");
       }
       return value;
     };
@@ -9088,10 +9088,10 @@ var require_micromatch = __commonJS({
     var braces = require_braces();
     var picomatch = require_picomatch2();
     var utils = require_utils2();
-    var isEmptyString = (v) => v === "" || v === "./";
-    var hasBraces = (v) => {
-      const index = v.indexOf("{");
-      return index > -1 && v.indexOf("}", index) > -1;
+    var isEmptyString = (v2) => v2 === "" || v2 === "./";
+    var hasBraces = (v2) => {
+      const index = v2.indexOf("{");
+      return index > -1 && v2.indexOf("}", index) > -1;
     };
     var micromatch = (list, patterns, options) => {
       patterns = [].concat(patterns);
@@ -9211,7 +9211,7 @@ var require_micromatch = __commonJS({
       let regex2 = picomatch.makeRe(String(glob2), { ...options, capture: true });
       let match = regex2.exec(posix ? utils.toPosixSlashes(input2) : input2);
       if (match) {
-        return match.slice(1).map((v) => v === void 0 ? "" : v);
+        return match.slice(1).map((v2) => v2 === void 0 ? "" : v2);
       }
     };
     micromatch.makeRe = (...args) => picomatch.makeRe(...args);
@@ -11925,8 +11925,8 @@ var require_debug = __commonJS({
     debug.reset = () => {
       messages = [];
     };
-    debug.setDebugLevel = (v) => {
-      level = v;
+    debug.setDebugLevel = (v2) => {
+      level = v2;
     };
     debug.warn = (msg) => debug(msg, debug.WARN);
     debug.info = (msg) => debug(msg, debug.INFO);
@@ -13331,7 +13331,7 @@ var require_cell = __commonJS({
       }
     };
     function firstDefined(...args) {
-      return args.filter((v) => v !== void 0 && v !== null).shift();
+      return args.filter((v2) => v2 !== void 0 && v2 !== null).shift();
     }
     function setOption(objA, objB, nameB, targetObj) {
       let nameA = nameB.split("-");
@@ -14354,8 +14354,8 @@ var require_valid = __commonJS({
     "use strict";
     var parse = require_parse3();
     var valid = (version, options) => {
-      const v = parse(version, options);
-      return v ? v.version : null;
+      const v2 = parse(version, options);
+      return v2 ? v2.version : null;
     };
     module2.exports = valid;
   }
@@ -15275,10 +15275,10 @@ var require_max_satisfying = __commonJS({
       } catch (er) {
         return null;
       }
-      versions.forEach((v) => {
-        if (rangeObj.test(v)) {
-          if (!max || maxSV.compare(v) === -1) {
-            max = v;
+      versions.forEach((v2) => {
+        if (rangeObj.test(v2)) {
+          if (!max || maxSV.compare(v2) === -1) {
+            max = v2;
             maxSV = new SemVer(max, options);
           }
         }
@@ -15304,10 +15304,10 @@ var require_min_satisfying = __commonJS({
       } catch (er) {
         return null;
       }
-      versions.forEach((v) => {
-        if (rangeObj.test(v)) {
-          if (!min || minSV.compare(v) === 1) {
-            min = v;
+      versions.forEach((v2) => {
+        if (rangeObj.test(v2)) {
+          if (!min || minSV.compare(v2) === 1) {
+            min = v2;
             minSV = new SemVer(min, options);
           }
         }
@@ -15506,8 +15506,8 @@ var require_simplify = __commonJS({
       const set2 = [];
       let first = null;
       let prev = null;
-      const v = versions.sort((a2, b2) => compare(a2, b2, options));
-      for (const version of v) {
+      const v2 = versions.sort((a2, b2) => compare(a2, b2, options));
+      for (const version of v2) {
         const included = satisfies(version, range, options);
         if (included) {
           prev = version;
@@ -15529,11 +15529,11 @@ var require_simplify = __commonJS({
       for (const [min, max] of set2) {
         if (min === max) {
           ranges.push(min);
-        } else if (!max && min === v[0]) {
+        } else if (!max && min === v2[0]) {
           ranges.push("*");
         } else if (!max) {
           ranges.push(`>=${min}`);
-        } else if (min === v[0]) {
+        } else if (min === v2[0]) {
           ranges.push(`<=${max}`);
         } else {
           ranges.push(`${min} - ${max}`);
@@ -19709,6 +19709,29 @@ ${import_picocolors.default.gray(m2)}  ${s}
 
 `);
 };
+var v = { message: (s = "", { symbol: n = import_picocolors.default.gray(a) } = {}) => {
+  const t = [`${import_picocolors.default.gray(a)}`];
+  if (s) {
+    const [i, ...r2] = s.split(`
+`);
+    t.push(`${n}  ${i}`, ...r2.map((c2) => `${import_picocolors.default.gray(a)}  ${c2}`));
+  }
+  process.stdout.write(`${t.join(`
+`)}
+`);
+}, info: (s) => {
+  v.message(s, { symbol: import_picocolors.default.blue(ae) });
+}, success: (s) => {
+  v.message(s, { symbol: import_picocolors.default.green(oe) });
+}, step: (s) => {
+  v.message(s, { symbol: import_picocolors.default.green(S) });
+}, warn: (s) => {
+  v.message(s, { symbol: import_picocolors.default.yellow(ce) });
+}, warning: (s) => {
+  v.warn(s);
+}, error: (s) => {
+  v.message(s, { symbol: import_picocolors.default.red(le) });
+} };
 var L2 = () => {
   const s = E ? ["\u25D2", "\u25D0", "\u25D3", "\u25D1"] : ["\u2022", "o", "O", "0"], n = E ? 80 : 120, t = process.env.CI === "true";
   let i, r2, c2 = false, o = "", l2;
@@ -21622,15 +21645,66 @@ async function reportTerminal(result, opts = {}) {
   }
 }
 function createLiveReporter() {
-  const spinner = createModuleSpinner();
-  let currentModule = "";
+  const runningModules = /* @__PURE__ */ new Set();
+  const completedModules = /* @__PURE__ */ new Map();
+  let mainSpinner = null;
+  let isParallelPhase = false;
+  let parallelPhaseStarted = false;
+  function updateProgress() {
+    if (!mainSpinner) return;
+    const completed = completedModules.size;
+    const running = runningModules.size;
+    const totalMessage = running > 0 ? `${completed} done, ${running} running...` : `${completed} modules completed`;
+    mainSpinner.message(dim(totalMessage));
+  }
+  function renderModuleResult(mod) {
+    const errors = mod.findings.filter((f2) => f2.severity === "error").length;
+    const warnings = mod.findings.filter((f2) => f2.severity === "warn").length;
+    if (mod.skipped) {
+      v.step(dim(`${mod.displayName}  ${dim("skipped \u2014 " + mod.skipped)}`));
+      return;
+    }
+    if (mod.error) {
+      v.step(
+        `${icon.warn}  ${mod.displayName}  ${severity.warn("module error")}`
+      );
+      return;
+    }
+    if (errors > 0) {
+      v.step(
+        `${icon.error}  ${mod.displayName}  ${severity.error(`${errors} error${errors > 1 ? "s" : ""}`)}`
+      );
+      return;
+    }
+    if (warnings > 0) {
+      v.step(
+        `${icon.warn}  ${mod.displayName}  ${severity.warn(`${warnings} warning${warnings > 1 ? "s" : ""}`)}`
+      );
+      return;
+    }
+    v.step(`${icon.pass}  ${mod.displayName}  ${dim("clean")}`);
+  }
   return {
     onModuleStart(mod) {
-      currentModule = mod.displayName;
-      spinner.start(mod.displayName);
+      runningModules.add(mod.id);
+      if (!parallelPhaseStarted && runningModules.size > 1) {
+        parallelPhaseStarted = true;
+        isParallelPhase = true;
+        mainSpinner = L2();
+        mainSpinner.start(dim("Running modules in parallel..."));
+      }
     },
     onModuleComplete(mod) {
-      spinner.stop(mod);
+      runningModules.delete(mod.id);
+      completedModules.set(mod.id, mod);
+      if (mainSpinner) {
+        updateProgress();
+        renderModuleResult(mod);
+      } else {
+        const spinner = createModuleSpinner();
+        spinner.start(mod.displayName);
+        spinner.stop(mod);
+      }
     },
     onScanStart() {
     },
@@ -22525,8 +22599,8 @@ async function runDephealth(env2, config) {
       const sortedVersions = [...versions].sort(import_semver.default.compare);
       const maxVersion = sortedVersions[sortedVersions.length - 1];
       const majorVersions = new Set(
-        sortedVersions.map((v) => {
-          const parts = v.split(".");
+        sortedVersions.map((v2) => {
+          const parts = v2.split(".");
           const firstPart = parts[0];
           return firstPart ? parseInt(firstPart, 10) : NaN;
         }).filter((m3) => !isNaN(m3))
@@ -24405,6 +24479,62 @@ function filteredModules(config, requestedModules) {
     (moduleId) => isModuleEnabled(config, moduleId) && (!requested || requested.has(moduleId))
   );
 }
+var SEQUENTIAL_MODULES = [
+  "supplychain",
+  // npm registry calls
+  "vulnscan",
+  // OSV API calls, rate-limited
+  "sbom"
+  // depends on all module results
+];
+function isSequentialModule(moduleId) {
+  return SEQUENTIAL_MODULES.includes(moduleId);
+}
+async function runParallelModules(modules, env2, config, onModuleStart, onModuleComplete) {
+  const promises = modules.map(async (moduleId) => {
+    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+    const placeholder = {
+      id: moduleId,
+      displayName,
+      enabled: true,
+      findings: [],
+      durationMs: 0
+    };
+    onModuleStart?.(placeholder);
+    const result = await runModule(moduleId, env2, config);
+    onModuleComplete?.(result);
+    return result;
+  });
+  return Promise.all(promises);
+}
+async function runSequentialModules(modules, env2, config, verbose, onModuleStart, onModuleComplete, totalCount, completedOffset) {
+  const results = [];
+  const offset = completedOffset ?? 0;
+  for (let i = 0; i < modules.length; i++) {
+    const moduleId = modules[i];
+    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+    const placeholder = {
+      id: moduleId,
+      displayName,
+      enabled: true,
+      findings: [],
+      durationMs: 0
+    };
+    onModuleStart?.(placeholder);
+    if (verbose && !onModuleStart) {
+      const progress = renderProgress(
+        displayName,
+        totalCount ?? modules.length,
+        offset + i + 1
+      );
+      process.stdout.write(`\r${progress}`);
+    }
+    const result = await runModule(moduleId, env2, config);
+    results.push(result);
+    onModuleComplete?.(result);
+  }
+  return results;
+}
 async function runModule(moduleId, env2, config) {
   try {
     return await MODULE_RUNNERS[moduleId](env2, config);
@@ -24440,51 +24570,41 @@ async function scan(options) {
 `
     );
   }
-  const preSbomModules = selectedModules.filter(
-    (moduleId) => moduleId !== "sbom"
+  const parallelModules = selectedModules.filter(
+    (moduleId) => !isSequentialModule(moduleId)
   );
-  const moduleResults = [];
-  for (let i = 0; i < preSbomModules.length; i++) {
-    const moduleId = preSbomModules[i];
-    const displayName = MODULE_DISPLAY_NAMES[moduleId];
-    const placeholder = {
-      id: moduleId,
-      displayName,
-      enabled: true,
-      findings: [],
-      durationMs: 0
-    };
-    options.onModuleStart?.(placeholder);
-    if (options.verbose && !options.onModuleStart) {
-      const progress = renderProgress(
-        displayName,
-        preSbomModules.length,
-        i + 1
-      );
-      process.stdout.write(`\r${progress}`);
+  const sequentialModules = selectedModules.filter(
+    (moduleId) => isSequentialModule(moduleId)
+  );
+  const moduleResultsMap = /* @__PURE__ */ new Map();
+  if (parallelModules.length > 0) {
+    const parallelResults = await runParallelModules(
+      parallelModules,
+      options.env,
+      options.config,
+      options.onModuleStart,
+      options.onModuleComplete
+    );
+    for (const result of parallelResults) {
+      moduleResultsMap.set(result.id, result);
     }
-    const result = await runModule(moduleId, options.env, options.config);
-    moduleResults.push(result);
-    options.onModuleComplete?.(result);
   }
-  if (selectedModules.includes("sbom")) {
-    const sbomPlaceholder = {
-      id: "sbom",
-      displayName: MODULE_DISPLAY_NAMES["sbom"],
-      enabled: true,
-      findings: [],
-      durationMs: 0
-    };
-    options.onModuleStart?.(sbomPlaceholder);
-    if (options.verbose && !options.onModuleStart) {
-      process.stdout.write(
-        `\r${renderProgress("M09 SBOM and reports", preSbomModules.length + 1, preSbomModules.length + 1)}`
-      );
+  if (sequentialModules.length > 0) {
+    const sequentialResults = await runSequentialModules(
+      sequentialModules,
+      options.env,
+      options.config,
+      options.verbose,
+      options.onModuleStart,
+      options.onModuleComplete,
+      selectedModules.length,
+      parallelModules.length
+    );
+    for (const result of sequentialResults) {
+      moduleResultsMap.set(result.id, result);
     }
-    const sbomResult = await runModule("sbom", options.env, options.config);
-    moduleResults.push(sbomResult);
-    options.onModuleComplete?.(sbomResult);
   }
+  const moduleResults = selectedModules.map((moduleId) => moduleResultsMap.get(moduleId)).filter((result) => result !== void 0);
   if (options.verbose && !options.onModuleStart) {
     process.stdout.write("\n\n");
   }

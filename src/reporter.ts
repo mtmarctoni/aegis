@@ -10,6 +10,7 @@ import {
   icon,
   dim,
   muted,
+  severity,
 } from "./ui/index.js";
 import type { ScanResult, ModuleResult } from "./types.js";
 
@@ -81,23 +82,90 @@ export async function reportTerminal(
 }
 
 // ── Live scan reporter (used by runner.ts during scan) ────────────────────────
-// This is called during the scan itself — shows spinners per module live.
+// This is called during the scan itself — shows progress for parallel modules.
 
 export function createLiveReporter() {
-  const spinner = createModuleSpinner();
-  let currentModule = "";
+  const runningModules = new Set<string>();
+  const completedModules = new Map<string, ModuleResult>();
+  let mainSpinner: ReturnType<typeof p.spinner> | null = null;
+  let isParallelPhase = false;
+  let parallelPhaseStarted = false;
+
+  function updateProgress() {
+    if (!mainSpinner) return;
+
+    const completed = completedModules.size;
+    const running = runningModules.size;
+    const totalMessage =
+      running > 0
+        ? `${completed} done, ${running} running...`
+        : `${completed} modules completed`;
+
+    mainSpinner.message(dim(totalMessage));
+  }
+
+  function renderModuleResult(mod: ModuleResult) {
+    const errors = mod.findings.filter((f) => f.severity === "error").length;
+    const warnings = mod.findings.filter((f) => f.severity === "warn").length;
+
+    if (mod.skipped) {
+      p.log.step(dim(`${mod.displayName}  ${dim("skipped — " + mod.skipped)}`));
+      return;
+    }
+    if (mod.error) {
+      p.log.step(
+        `${icon.warn}  ${mod.displayName}  ${severity.warn("module error")}`,
+      );
+      return;
+    }
+    if (errors > 0) {
+      p.log.step(
+        `${icon.error}  ${mod.displayName}  ${severity.error(`${errors} error${errors > 1 ? "s" : ""}`)}`,
+      );
+      return;
+    }
+    if (warnings > 0) {
+      p.log.step(
+        `${icon.warn}  ${mod.displayName}  ${severity.warn(`${warnings} warning${warnings > 1 ? "s" : ""}`)}`,
+      );
+      return;
+    }
+    p.log.step(`${icon.pass}  ${mod.displayName}  ${dim("clean")}`);
+  }
 
   return {
     onModuleStart(mod: ModuleResult) {
-      currentModule = mod.displayName;
-      spinner.start(mod.displayName);
+      runningModules.add(mod.id);
+
+      // Detect parallel phase: if we see multiple modules starting quickly
+      if (!parallelPhaseStarted && runningModules.size > 1) {
+        parallelPhaseStarted = true;
+        isParallelPhase = true;
+        mainSpinner = p.spinner();
+        mainSpinner.start(dim("Running modules in parallel..."));
+      }
     },
+
     onModuleComplete(mod: ModuleResult) {
-      spinner.stop(mod);
+      runningModules.delete(mod.id);
+      completedModules.set(mod.id, mod);
+
+      if (mainSpinner) {
+        // Parallel phase - update progress and show result inline
+        updateProgress();
+        renderModuleResult(mod);
+      } else {
+        // Sequential phase - use individual spinner per module
+        const spinner = createModuleSpinner();
+        spinner.start(mod.displayName);
+        spinner.stop(mod);
+      }
     },
+
     onScanStart() {
       // nothing — p.intro is called in CLI
     },
+
     onScanComplete(result: ScanResult) {
       // nothing — reportTerminal() handles final output
     },

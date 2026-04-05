@@ -122,6 +122,115 @@ function filteredModules(
   );
 }
 
+// Modules that can safely run in parallel (no external API dependencies, file-only)
+const PARALLEL_MODULES: ModuleId[] = [
+  "lockfile",
+  "npmrc",
+  "packagejson",
+  "secrets",
+  "cihooks",
+  "sast",
+  "repohardening",
+  "container",
+  "runtime",
+  "license",
+  "dephealth",
+];
+
+// Modules that must run sequentially (have external API dependencies or are resource-intensive)
+const SEQUENTIAL_MODULES: ModuleId[] = [
+  "supplychain", // npm registry calls
+  "vulnscan", // OSV API calls, rate-limited
+  "sbom", // depends on all module results
+];
+
+function isSequentialModule(moduleId: ModuleId): boolean {
+  return SEQUENTIAL_MODULES.includes(moduleId);
+}
+
+async function runParallelModules(
+  modules: ModuleId[],
+  env: ProjectEnv,
+  config: AegisConfig,
+  onModuleStart?: (mod: ModuleResult) => void,
+  onModuleComplete?: (mod: ModuleResult) => void,
+): Promise<ModuleResult[]> {
+  // Start all modules in parallel
+  const promises = modules.map(async (moduleId) => {
+    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+
+    // Create placeholder for callback
+    const placeholder: ModuleResult = {
+      id: moduleId,
+      displayName,
+      enabled: true,
+      findings: [],
+      durationMs: 0,
+    };
+
+    // Call start callback
+    onModuleStart?.(placeholder);
+
+    // Run the module
+    const result = await runModule(moduleId, env, config);
+
+    // Call complete callback
+    onModuleComplete?.(result);
+
+    return result;
+  });
+
+  return Promise.all(promises);
+}
+
+async function runSequentialModules(
+  modules: ModuleId[],
+  env: ProjectEnv,
+  config: AegisConfig,
+  verbose?: boolean,
+  onModuleStart?: (mod: ModuleResult) => void,
+  onModuleComplete?: (mod: ModuleResult) => void,
+  totalCount?: number,
+  completedOffset?: number,
+): Promise<ModuleResult[]> {
+  const results: ModuleResult[] = [];
+  const offset = completedOffset ?? 0;
+
+  for (let i = 0; i < modules.length; i++) {
+    const moduleId = modules[i]!;
+    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+
+    // Create placeholder for callback
+    const placeholder: ModuleResult = {
+      id: moduleId,
+      displayName,
+      enabled: true,
+      findings: [],
+      durationMs: 0,
+    };
+
+    // Call start callback
+    onModuleStart?.(placeholder);
+
+    if (verbose && !onModuleStart) {
+      const progress = renderProgress(
+        displayName,
+        totalCount ?? modules.length,
+        offset + i + 1,
+      );
+      process.stdout.write(`\r${progress}`);
+    }
+
+    const result = await runModule(moduleId, env, config);
+    results.push(result);
+
+    // Call complete callback
+    onModuleComplete?.(result);
+  }
+
+  return results;
+}
+
 async function runModule(
   moduleId: ModuleId,
   env: ProjectEnv,
@@ -181,63 +290,52 @@ export async function scan(options: {
     );
   }
 
-  const preSbomModules = selectedModules.filter(
-    (moduleId) => moduleId !== "sbom",
+  // Split modules into parallel and sequential groups
+  const parallelModules = selectedModules.filter(
+    (moduleId) => !isSequentialModule(moduleId),
+  );
+  const sequentialModules = selectedModules.filter((moduleId) =>
+    isSequentialModule(moduleId),
   );
 
-  const moduleResults: ModuleResult[] = [];
-  for (let i = 0; i < preSbomModules.length; i++) {
-    const moduleId = preSbomModules[i]!;
-    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+  // Track all results in a map to maintain MODULE_ORDER for final output
+  const moduleResultsMap = new Map<ModuleId, ModuleResult>();
 
-    // Create placeholder for callback
-    const placeholder: ModuleResult = {
-      id: moduleId,
-      displayName,
-      enabled: true,
-      findings: [],
-      durationMs: 0,
-    };
-
-    // Call start callback if provided (for live reporter spinner)
-    options.onModuleStart?.(placeholder);
-
-    if (options.verbose && !options.onModuleStart) {
-      const progress = renderProgress(
-        displayName,
-        preSbomModules.length,
-        i + 1,
-      );
-      process.stdout.write(`\r${progress}`);
+  // Phase 1: Run all parallel modules concurrently
+  if (parallelModules.length > 0) {
+    const parallelResults = await runParallelModules(
+      parallelModules,
+      options.env,
+      options.config,
+      options.onModuleStart,
+      options.onModuleComplete,
+    );
+    for (const result of parallelResults) {
+      moduleResultsMap.set(result.id, result);
     }
-
-    const result = await runModule(moduleId, options.env, options.config);
-    moduleResults.push(result);
-
-    // Call complete callback if provided
-    options.onModuleComplete?.(result);
   }
 
-  if (selectedModules.includes("sbom")) {
-    const sbomPlaceholder: ModuleResult = {
-      id: "sbom",
-      displayName: MODULE_DISPLAY_NAMES["sbom"],
-      enabled: true,
-      findings: [],
-      durationMs: 0,
-    };
-    options.onModuleStart?.(sbomPlaceholder);
-
-    if (options.verbose && !options.onModuleStart) {
-      process.stdout.write(
-        `\r${renderProgress("M09 SBOM and reports", preSbomModules.length + 1, preSbomModules.length + 1)}`,
-      );
+  // Phase 2: Run sequential modules one-by-one
+  if (sequentialModules.length > 0) {
+    const sequentialResults = await runSequentialModules(
+      sequentialModules,
+      options.env,
+      options.config,
+      options.verbose,
+      options.onModuleStart,
+      options.onModuleComplete,
+      selectedModules.length,
+      parallelModules.length,
+    );
+    for (const result of sequentialResults) {
+      moduleResultsMap.set(result.id, result);
     }
-
-    const sbomResult = await runModule("sbom", options.env, options.config);
-    moduleResults.push(sbomResult);
-    options.onModuleComplete?.(sbomResult);
   }
+
+  // Assemble results in MODULE_ORDER for consistent output
+  const moduleResults: ModuleResult[] = selectedModules
+    .map((moduleId) => moduleResultsMap.get(moduleId))
+    .filter((result): result is ModuleResult => result !== undefined);
 
   if (options.verbose && !options.onModuleStart) {
     process.stdout.write("\n\n");
