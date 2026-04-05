@@ -14,6 +14,7 @@ import {
   packageHasInstallScript,
   getTrustedPackages,
 } from "../utils/project.js";
+import { exists, readFile } from "../utils/fs.js";
 
 function levenshtein(left: string, right: string): number {
   const rows = left.length + 1;
@@ -110,6 +111,22 @@ export async function runSupplychain(
     for (const pkg of configTrustedPackages) {
       trustedPackages.add(pkg);
     }
+  }
+
+  // Check if ignore-scripts is enabled in .npmrc - if so, skip install-script warnings
+  let ignoreScriptsEnabled = false;
+  try {
+    const npmrcPath = await import("path").then((path) =>
+      path.resolve(env.root, ".npmrc"),
+    );
+    const npmrcContent = (await exists(npmrcPath))
+      ? await readFile(npmrcPath)
+      : "";
+    ignoreScriptsEnabled = npmrcContent
+      .split("\n")
+      .some((line) => line.trim().startsWith("ignore-scripts"));
+  } catch {
+    // ignore errors
   }
 
   for (const dependency of directDependencies) {
@@ -230,14 +247,15 @@ export async function runSupplychain(
 
     if (
       packageHasInstallScript(versionInfo) &&
-      !trustedPackages.has(dependency.name)
+      !trustedPackages.has(dependency.name) &&
+      !ignoreScriptsEnabled
     ) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-006",
           severity: "error",
           title: `${dependency.name} runs install-time scripts`,
-          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Add to package.json pnpm.onlyBuiltDependencies or supplychain.trustedPackages in aegis.config.js to allow.`,
+          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Set ignore-scripts=true in .npmrc, add to pnpm.onlyBuiltDependencies, or use supplychain.trustedPackages in aegis.config.js to allow.`,
           file: "package.json",
         }),
       );

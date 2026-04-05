@@ -24329,6 +24329,7 @@ async function runSecrets(env2, config) {
 
 // src/modules/m04-supplychain.ts
 var import_semver2 = __toESM(require_semver2(), 1);
+init_fs();
 function levenshtein(left, right) {
   const rows = left.length + 1;
   const cols = right.length + 1;
@@ -24402,6 +24403,15 @@ async function runSupplychain(env2, config) {
     for (const pkg of configTrustedPackages) {
       trustedPackages.add(pkg);
     }
+  }
+  let ignoreScriptsEnabled = false;
+  try {
+    const npmrcPath = await import("path").then(
+      (path21) => path21.resolve(env2.root, ".npmrc")
+    );
+    const npmrcContent = await exists(npmrcPath) ? await readFile(npmrcPath) : "";
+    ignoreScriptsEnabled = npmrcContent.split("\n").some((line) => line.trim().startsWith("ignore-scripts"));
+  } catch {
   }
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
@@ -24484,13 +24494,13 @@ async function runSupplychain(env2, config) {
         })
       );
     }
-    if (packageHasInstallScript(versionInfo) && !trustedPackages.has(dependency.name)) {
+    if (packageHasInstallScript(versionInfo) && !trustedPackages.has(dependency.name) && !ignoreScriptsEnabled) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-006",
           severity: "error",
           title: `${dependency.name} runs install-time scripts`,
-          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Add to package.json pnpm.onlyBuiltDependencies or supplychain.trustedPackages in aegis.config.js to allow.`,
+          description: `${dependency.name}@${installedVersion ?? dependency.version} declares preinstall/install/postinstall hooks. Direct dependencies with install hooks should be audited carefully. Set ignore-scripts=true in .npmrc, add to pnpm.onlyBuiltDependencies, or use supplychain.trustedPackages in aegis.config.js to allow.`,
           file: "package.json"
         })
       );
@@ -24907,7 +24917,15 @@ function sortFindings2(findings) {
     info: 2,
     pass: 3
   };
-  return [...findings].sort((left, right) => {
+  const deduped = /* @__PURE__ */ new Map();
+  for (const finding of findings) {
+    const key = `${finding.id}:${finding.file ?? ""}:${finding.line ?? ""}:${finding.col ?? ""}`;
+    if (!deduped.has(key)) {
+      deduped.set(key, finding);
+    }
+  }
+  const uniqueFindings = Array.from(deduped.values());
+  return uniqueFindings.sort((left, right) => {
     const delta = severityRank[left.severity] - severityRank[right.severity];
     if (delta !== 0) {
       return delta;

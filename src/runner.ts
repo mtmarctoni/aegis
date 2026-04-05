@@ -250,7 +250,15 @@ function sortFindings(findings: Finding[]): Finding[] {
     info: 2,
     pass: 3,
   };
-  return [...findings].sort((left, right) => {
+  const deduped = new Map<string, Finding>();
+  for (const finding of findings) {
+    const key = `${finding.id}:${finding.file ?? ""}:${finding.line ?? ""}:${finding.col ?? ""}`;
+    if (!deduped.has(key)) {
+      deduped.set(key, finding);
+    }
+  }
+  const uniqueFindings = Array.from(deduped.values());
+  return uniqueFindings.sort((left, right) => {
     const delta = severityRank[left.severity] - severityRank[right.severity];
     if (delta !== 0) {
       return delta;
