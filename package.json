@@ -13,11 +13,6 @@
     "dist",
     "templates"
   ],
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
-  },
   "scripts": {
     "build": "esbuild src/cli.ts --bundle --format=cjs --platform=node --target=node20 --outfile=dist/cli.cjs --banner:js='#!/usr/bin/env node' && node postbuild.mjs",
     "dev": "tsx src/cli.ts",

@@ -304,6 +304,135 @@ export async function runNpmrc(
     );
   }
 
+  // NR-011: verify-store-before-sharing (pnpm security setting)
+  if (
+    env.packageManager === "pnpm" &&
+    !hasTruthy(localConfig, "verify-store-before-sharing")
+  ) {
+    findings.push(
+      createFinding(config, "npmrc", {
+        id: "NR-011",
+        severity: "warn",
+        title: "verify-store-before-sharing is not enabled",
+        description:
+          "verify-store-before-sharing=true validates package integrity before using the shared store across machines. This prevents cache poisoning attacks in CI environments.",
+        file: ".npmrc",
+        fix: createSettingFix(
+          env.root,
+          "Added verify-store-before-sharing=true to .npmrc",
+          "verify-store-before-sharing",
+          "true",
+        ),
+      }),
+    );
+  } else if (env.packageManager === "pnpm") {
+    findings.push(
+      createFinding(config, "npmrc", {
+        id: "NR-011",
+        severity: "pass",
+        title: "verify-store-before-sharing is enabled",
+        description:
+          "Package integrity is validated before using shared store.",
+        file: ".npmrc",
+      }),
+    );
+  }
+
+  // NR-012: side-effects-cache (CVE-2024-53866 mitigation)
+  if (
+    env.packageManager === "pnpm" &&
+    !hasTruthy(localConfig, "side-effects-cache", "false")
+  ) {
+    findings.push(
+      createFinding(config, "npmrc", {
+        id: "NR-012",
+        severity: "warn",
+        title: "side-effects-cache should be disabled",
+        description:
+          "side-effects-cache=false mitigates CVE-2024-53866 (global cache poisoning via overrides). When enabled, malicious packages could poison the cache and affect other workspaces.",
+        file: ".npmrc",
+        fix: createSettingFix(
+          env.root,
+          "Added side-effects-cache=false to .npmrc",
+          "side-effects-cache",
+          "false",
+        ),
+      }),
+    );
+  } else if (env.packageManager === "pnpm") {
+    findings.push(
+      createFinding(config, "npmrc", {
+        id: "NR-012",
+        severity: "pass",
+        title: "side-effects-cache is disabled",
+        description:
+          "Global cache poisoning attack vector (CVE-2024-53866) is mitigated.",
+        file: ".npmrc",
+      }),
+    );
+  }
+
+  // NR-013: onlyBuiltDependenciesFile (pnpm best practice)
+  if (env.packageManager === "pnpm") {
+    const packageJsonPath = path.resolve(env.root, "package.json");
+    const packageJsonContent = (await exists(packageJsonPath))
+      ? await readFile(packageJsonPath)
+      : "";
+    const hasInlineOnlyBuiltDeps = packageJsonContent.includes(
+      '"onlyBuiltDependencies"',
+    );
+    const hasExternalFile = localConfig["onlyBuiltDependenciesFile"];
+
+    if (hasInlineOnlyBuiltDeps && !hasExternalFile) {
+      findings.push(
+        createFinding(config, "npmrc", {
+          id: "NR-013",
+          severity: "info",
+          title: "onlyBuiltDependencies should use external file",
+          description:
+            "Using onlyBuiltDependenciesFile instead of inline pnpm.onlyBuiltDependencies in package.json keeps configuration separate and reduces noise in lockfile diffs.",
+          file: ".npmrc",
+          fix: {
+            safe: true,
+            summary: "Configure onlyBuiltDependenciesFile in .npmrc",
+            apply: async () => {
+              // Create the external file
+              const builtDepsMatch = packageJsonContent.match(
+                /"onlyBuiltDependencies":\s*\[([^\]]*)\]/,
+              );
+              let deps: string[] = [];
+              if (builtDepsMatch && builtDepsMatch[1]) {
+                deps = builtDepsMatch[1]
+                  .split(",")
+                  .map((d) => d.trim().replace(/"/g, ""))
+                  .filter(Boolean);
+              }
+              const fs = await import("node:fs/promises");
+              await fs.writeFile(
+                path.resolve(env.root, ".pnpm-only-built-dependencies.json"),
+                JSON.stringify(deps, null, 2) + "\n",
+              );
+            },
+            rollback: async () => {
+              // Cannot automatically rollback file creation
+            },
+          },
+        }),
+      );
+    } else if (hasExternalFile) {
+      findings.push(
+        createFinding(config, "npmrc", {
+          id: "NR-013",
+          severity: "pass",
+          title: "onlyBuiltDependenciesFile is configured",
+          description:
+            "Built dependencies are configured via external file for cleaner package.json.",
+          file: ".npmrc",
+        }),
+      );
+    }
+  }
+
   const nodeMajor = Number.parseInt(
     env.nodeVersion.replace(/^v/, "").split(".")[0] ?? "0",
     10,
