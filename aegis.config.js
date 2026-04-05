@@ -5,7 +5,7 @@ export default {
       enabled: true,
       options: {
         minWeeklyDownloads: 500,
-        maxPackageAgeDays: 7,
+        maxPackageAgeDays: 1,
         checkMaintainerCount: true,
       },
     },

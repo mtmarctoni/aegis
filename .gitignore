@@ -13,3 +13,5 @@ coverage/
 license-report.json
 sbom.json
 aegis-report.json
+.env.production
+.env.development
