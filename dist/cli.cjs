@@ -9700,7 +9700,7 @@ var require_async = __commonJS({
           callSuccessCallback(callback, lstat);
           return;
         }
-        settings.fs.stat(path21, (statError, stat3) => {
+        settings.fs.stat(path21, (statError, stat2) => {
           if (statError !== null) {
             if (settings.throwErrorOnBrokenSymbolicLink) {
               callFailureCallback(callback, statError);
@@ -9710,9 +9710,9 @@ var require_async = __commonJS({
             return;
           }
           if (settings.markSymbolicLink) {
-            stat3.isSymbolicLink = () => true;
+            stat2.isSymbolicLink = () => true;
           }
-          callSuccessCallback(callback, stat3);
+          callSuccessCallback(callback, stat2);
         });
       });
     }
@@ -9738,11 +9738,11 @@ var require_sync = __commonJS({
         return lstat;
       }
       try {
-        const stat3 = settings.fs.statSync(path21);
+        const stat2 = settings.fs.statSync(path21);
         if (settings.markSymbolicLink) {
-          stat3.isSymbolicLink = () => true;
+          stat2.isSymbolicLink = () => true;
         }
-        return stat3;
+        return stat2;
       } catch (error) {
         if (!settings.throwErrorOnBrokenSymbolicLink) {
           return lstat;
@@ -9809,14 +9809,14 @@ var require_out = __commonJS({
     var sync = require_sync();
     var settings_1 = require_settings();
     exports2.Settings = settings_1.default;
-    function stat3(path21, optionsOrSettingsOrCallback, callback) {
+    function stat2(path21, optionsOrSettingsOrCallback, callback) {
       if (typeof optionsOrSettingsOrCallback === "function") {
         async.read(path21, getSettings(), optionsOrSettingsOrCallback);
         return;
       }
       async.read(path21, getSettings(optionsOrSettingsOrCallback), callback);
     }
-    exports2.stat = stat3;
+    exports2.stat = stat2;
     function statSync(path21, optionsOrSettings) {
       const settings = getSettings(optionsOrSettings);
       return sync.read(path21, settings);
@@ -22934,7 +22934,6 @@ async function runLicense(env2, config) {
 }
 
 // src/modules/m01-lockfile.ts
-var import_promises5 = require("node:fs/promises");
 var import_node_child_process3 = require("node:child_process");
 init_fs();
 async function validateFrozenLockfile(env2) {
@@ -23024,34 +23023,6 @@ async function runLockfile(env2, config) {
       })
     );
   }
-  try {
-    const [packageJsonStat, lockfileStat] = await Promise.all([
-      (0, import_promises5.stat)(env2.packageJsonPath),
-      (0, import_promises5.stat)(lockfilePath)
-    ]);
-    if (lockfileStat.mtimeMs < packageJsonStat.mtimeMs) {
-      findings.push(
-        createFinding(config, "lockfile", {
-          id: "LF-003",
-          severity: "warn",
-          title: "Lockfile may be out of sync with package.json",
-          description: "The lockfile is older than package.json. Reinstall dependencies to refresh the lockfile before shipping changes.",
-          file: lockfileName
-        })
-      );
-    } else {
-      findings.push(
-        createFinding(config, "lockfile", {
-          id: "LF-003",
-          severity: "pass",
-          title: "Lockfile is up to date",
-          description: "The lockfile is in sync with package.json.",
-          file: lockfileName
-        })
-      );
-    }
-  } catch {
-  }
   const frozenCheck = await validateFrozenLockfile(env2);
   if (frozenCheck !== void 0) {
     if (!frozenCheck.valid) {
@@ -23081,7 +23052,7 @@ async function runLockfile(env2, config) {
       };
       findings.push(
         createFinding(config, "lockfile", {
-          id: "LF-003-FROZEN",
+          id: "LF-003",
           severity: "error",
           title: "Lockfile is out of sync with package.json",
           description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${installCmd}" to update the lockfile before shipping changes.`,
@@ -23092,7 +23063,7 @@ async function runLockfile(env2, config) {
     } else {
       findings.push(
         createFinding(config, "lockfile", {
-          id: "LF-003-FROZEN",
+          id: "LF-003",
           severity: "pass",
           title: "Lockfile is strictly validated",
           description: `The lockfile passes ${env2.packageManager} --frozen-lockfile validation and is in sync with package.json.`,

@@ -147,38 +147,6 @@ export async function runLockfile(
     );
   }
 
-  try {
-    const [packageJsonStat, lockfileStat] = await Promise.all([
-      stat(env.packageJsonPath),
-      stat(lockfilePath),
-    ]);
-    if (lockfileStat.mtimeMs < packageJsonStat.mtimeMs) {
-      findings.push(
-        createFinding(config, "lockfile", {
-          id: "LF-003",
-          severity: "warn",
-          title: "Lockfile may be out of sync with package.json",
-          description:
-            "The lockfile is older than package.json. Reinstall dependencies to refresh the lockfile before shipping changes.",
-          file: lockfileName,
-        }),
-      );
-    } else {
-      // PASS: Lockfile is current
-      findings.push(
-        createFinding(config, "lockfile", {
-          id: "LF-003",
-          severity: "pass",
-          title: "Lockfile is up to date",
-          description: "The lockfile is in sync with package.json.",
-          file: lockfileName,
-        }),
-      );
-    }
-  } catch {
-    // Ignore stat failures here; other checks still provide signal.
-  }
-
   // Strict lockfile validation with --frozen-lockfile
   // This is the gold standard for lockfile validation
   const frozenCheck = await validateFrozenLockfile(env);
@@ -214,7 +182,7 @@ export async function runLockfile(
 
       findings.push(
         createFinding(config, "lockfile", {
-          id: "LF-003-FROZEN",
+          id: "LF-003",
           severity: "error",
           title: "Lockfile is out of sync with package.json",
           description: `${frozenCheck.error ?? "Lockfile specifiers do not match package.json versions"}. Run "${installCmd}" to update the lockfile before shipping changes.`,
@@ -226,7 +194,7 @@ export async function runLockfile(
       // PASS: Lockfile passes frozen-lockfile validation
       findings.push(
         createFinding(config, "lockfile", {
-          id: "LF-003-FROZEN",
+          id: "LF-003",
           severity: "pass",
           title: "Lockfile is strictly validated",
           description: `The lockfile passes ${env.packageManager} --frozen-lockfile validation and is in sync with package.json.`,
