@@ -15,6 +15,7 @@ import { batchPackageInfo } from "../utils/registry.js";
 import { exists, glob, readFile } from "../utils/fs.js";
 import {
   getDirectDependencies,
+  getTrustedPackages,
   listInstalledPackages,
   parseGitHubRepo,
 } from "../utils/project.js";
@@ -69,6 +70,18 @@ export async function runDephealth(
   );
   const token = process.env.GITHUB_TOKEN;
 
+  // Get trusted packages that are exempt from abandonment warnings
+  const trustedPackages = getTrustedPackages(env);
+
+  // Also add packages from aegis config supplychain options (shared trusted list)
+  const configTrustedPackages = config.modules?.supplychain?.options
+    ?.trustedPackages as string[] | undefined;
+  if (configTrustedPackages && Array.isArray(configTrustedPackages)) {
+    for (const pkg of configTrustedPackages) {
+      trustedPackages.add(pkg);
+    }
+  }
+
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
     if (!packageInfo) {
@@ -89,7 +102,10 @@ export async function runDephealth(
       const ageDays =
         (Date.now() - new Date(latestPublished).getTime()) /
         (24 * 60 * 60 * 1000);
-      if (ageDays > abandonedAfterDays) {
+      if (
+        ageDays > abandonedAfterDays &&
+        !trustedPackages.has(dependency.name)
+      ) {
         const repo = parseGitHubRepo(packageInfo.repository);
         const archived = repo
           ? (

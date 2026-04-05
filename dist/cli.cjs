@@ -22633,6 +22633,13 @@ async function runDephealth(env2, config) {
     config.modules?.dephealth?.options?.sizeAnomalyMultiplier ?? 5
   );
   const token = process.env.GITHUB_TOKEN;
+  const trustedPackages = getTrustedPackages(env2);
+  const configTrustedPackages = config.modules?.supplychain?.options?.trustedPackages;
+  if (configTrustedPackages && Array.isArray(configTrustedPackages)) {
+    for (const pkg of configTrustedPackages) {
+      trustedPackages.add(pkg);
+    }
+  }
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
     if (!packageInfo) {
@@ -22647,7 +22654,7 @@ async function runDephealth(env2, config) {
     const latestPublished = Object.values(packageInfo.time).filter((value) => !Number.isNaN(new Date(value).getTime())).sort().at(-1);
     if (latestPublished) {
       const ageDays = (Date.now() - new Date(latestPublished).getTime()) / (24 * 60 * 60 * 1e3);
-      if (ageDays > abandonedAfterDays) {
+      if (ageDays > abandonedAfterDays && !trustedPackages.has(dependency.name)) {
         const repo2 = parseGitHubRepo(packageInfo.repository);
         const archived = repo2 ? (await getRepoMetadata(
           env2.root,
@@ -24392,7 +24399,7 @@ async function runSupplychain(env2, config) {
     const latestInfo = latestVersion ? packageInfo.versions[latestVersion] : void 0;
     const installedMaintainers = versionInfo?.maintainers?.map((maintainer) => maintainer.email ?? maintainer.name).sort().join(",");
     const latestMaintainers = latestInfo?.maintainers?.map((maintainer) => maintainer.email ?? maintainer.name).sort().join(",");
-    if (installedMaintainers && latestMaintainers && installedMaintainers !== latestMaintainers) {
+    if (installedMaintainers && latestMaintainers && installedMaintainers !== latestMaintainers && !trustedPackages.has(dependency.name)) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-005",
@@ -24414,7 +24421,7 @@ async function runSupplychain(env2, config) {
         })
       );
     }
-    if (typeof weeklyDownloads === "number" && weeklyDownloads > 1e6 && weeklyDownloads < 1e7 && (packageInfo.maintainers?.length ?? 0) === 1) {
+    if (typeof weeklyDownloads === "number" && weeklyDownloads > 1e6 && weeklyDownloads < 1e7 && (packageInfo.maintainers?.length ?? 0) === 1 && !trustedPackages.has(dependency.name)) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-007",

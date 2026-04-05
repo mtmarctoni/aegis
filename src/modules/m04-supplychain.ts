@@ -214,7 +214,8 @@ export async function runSupplychain(
     if (
       installedMaintainers &&
       latestMaintainers &&
-      installedMaintainers !== latestMaintainers
+      installedMaintainers !== latestMaintainers &&
+      !trustedPackages.has(dependency.name)
     ) {
       findings.push(
         createFinding(config, "supplychain", {
@@ -246,7 +247,8 @@ export async function runSupplychain(
       typeof weeklyDownloads === "number" &&
       weeklyDownloads > 1_000_000 &&
       weeklyDownloads < 10_000_000 &&
-      (packageInfo.maintainers?.length ?? 0) === 1
+      (packageInfo.maintainers?.length ?? 0) === 1 &&
+      !trustedPackages.has(dependency.name)
     ) {
       findings.push(
         createFinding(config, "supplychain", {

@@ -7,7 +7,7 @@ export default {
         minWeeklyDownloads: 500,
         maxPackageAgeDays: 1,
         checkMaintainerCount: true,
-        trustedPackages: ["esbuild"],
+        trustedPackages: ["@clack/prompts", "ini", "typescript", "figures"],
       },
     },
     vulnscan: {
