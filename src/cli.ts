@@ -1,10 +1,12 @@
 import { Command } from "commander";
+import * as p from "@clack/prompts";
 
 import { loadConfig } from "./config.js";
 import { detectProject } from "./detector.js";
 import { fix } from "./fixer.js";
 import { generateSBOM } from "./modules/m09-sbom.js";
-import { writeReport } from "./reporter.js";
+import { createLiveReporter, reportTerminal, reportJSON } from "./reporter.js";
+import { brand } from "./ui/index.js";
 import { scan } from "./runner.js";
 import { readLastScan, writeLastScan } from "./utils/scan-state.js";
 import { SEVERITY_EXIT_RANK } from "./constants.js";
@@ -65,21 +67,47 @@ program
     try {
       const env = await detectProject();
       const config = await loadConfig(env.root);
+
+      // Wire up the live reporter for spinner-per-module output
+      const liveReporter = createLiveReporter();
+
       const result = await scan({
         config,
         env,
         modules: opts.modules,
         verbose: opts.verbose,
+        onModuleStart: liveReporter.onModuleStart,
+        onModuleComplete: liveReporter.onModuleComplete,
       });
       await writeLastScan(env.root, result);
 
-      const output = await writeReport(result, opts.format, opts.output, {
-        verbose: opts.verbose,
-        noColor: opts.color === false,
-      });
-
-      if (opts.format === "terminal" || !opts.output) {
-        console.log(output);
+      // Render final report
+      if (opts.format === "json") {
+        const jsonOutput = reportJSON(result);
+        if (opts.output) {
+          const { writeFile } = await import("./utils/fs.js");
+          await writeFile(opts.output, jsonOutput);
+        } else {
+          process.stdout.write(jsonOutput + "\n");
+        }
+      } else if (opts.format === "html") {
+        // Import HTML generation dynamically
+        const { generateHTMLReport } = await import("./reporter-html.js");
+        const htmlOutput = await generateHTMLReport(result);
+        if (opts.output) {
+          const { writeFile } = await import("./utils/fs.js");
+          await writeFile(opts.output, htmlOutput);
+        } else {
+          process.stdout.write(htmlOutput);
+        }
+      } else {
+        // Terminal output with TUI
+        await reportTerminal(result, { verbose: opts.verbose });
+        // Optionally also write JSON to file if --output specified with terminal format
+        if (opts.output) {
+          const { writeFile } = await import("./utils/fs.js");
+          await writeFile(opts.output, reportJSON(result));
+        }
       }
 
       const hasErrors = shouldFailOn(result, normalizeSeverity(opts.failOn));
@@ -151,9 +179,26 @@ program
           "No previous scan result found. Run `aegis scan` first.",
         );
       }
-      const output = await writeReport(result, opts.format, opts.output);
-      if (opts.format === "terminal" || !opts.output) {
-        console.log(output);
+
+      if (opts.format === "json") {
+        const jsonOutput = reportJSON(result);
+        if (opts.output) {
+          const { writeFile } = await import("./utils/fs.js");
+          await writeFile(opts.output, jsonOutput);
+        } else {
+          process.stdout.write(jsonOutput + "\n");
+        }
+      } else if (opts.format === "html") {
+        const { generateHTMLReport } = await import("./reporter-html.js");
+        const htmlOutput = await generateHTMLReport(result);
+        if (opts.output) {
+          const { writeFile } = await import("./utils/fs.js");
+          await writeFile(opts.output, htmlOutput);
+        } else {
+          process.stdout.write(htmlOutput);
+        }
+      } else {
+        await reportTerminal(result, { verbose: false });
       }
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));

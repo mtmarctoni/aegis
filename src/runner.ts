@@ -169,11 +169,13 @@ export async function scan(options: {
   env: ProjectEnv;
   modules?: string;
   verbose?: boolean;
+  onModuleStart?: (mod: ModuleResult) => void;
+  onModuleComplete?: (mod: ModuleResult) => void;
 }): Promise<ScanResult> {
   const startTime = performance.now();
   const selectedModules = filteredModules(options.config, options.modules);
 
-  if (options.verbose) {
+  if (options.verbose && !options.onModuleStart) {
     console.log(
       chalk.cyan("→ Scanning") + ` ${selectedModules.length} modules...\n`,
     );
@@ -186,28 +188,58 @@ export async function scan(options: {
   const moduleResults: ModuleResult[] = [];
   for (let i = 0; i < preSbomModules.length; i++) {
     const moduleId = preSbomModules[i]!;
-    if (options.verbose) {
+    const displayName = MODULE_DISPLAY_NAMES[moduleId];
+
+    // Create placeholder for callback
+    const placeholder: ModuleResult = {
+      id: moduleId,
+      displayName,
+      enabled: true,
+      findings: [],
+      durationMs: 0,
+    };
+
+    // Call start callback if provided (for live reporter spinner)
+    options.onModuleStart?.(placeholder);
+
+    if (options.verbose && !options.onModuleStart) {
       const progress = renderProgress(
-        MODULE_DISPLAY_NAMES[moduleId],
+        displayName,
         preSbomModules.length,
         i + 1,
       );
       process.stdout.write(`\r${progress}`);
     }
+
     const result = await runModule(moduleId, options.env, options.config);
     moduleResults.push(result);
+
+    // Call complete callback if provided
+    options.onModuleComplete?.(result);
   }
 
   if (selectedModules.includes("sbom")) {
-    if (options.verbose) {
+    const sbomPlaceholder: ModuleResult = {
+      id: "sbom",
+      displayName: MODULE_DISPLAY_NAMES["sbom"],
+      enabled: true,
+      findings: [],
+      durationMs: 0,
+    };
+    options.onModuleStart?.(sbomPlaceholder);
+
+    if (options.verbose && !options.onModuleStart) {
       process.stdout.write(
         `\r${renderProgress("M09 SBOM and reports", preSbomModules.length + 1, preSbomModules.length + 1)}`,
       );
     }
-    moduleResults.push(await runModule("sbom", options.env, options.config));
+
+    const sbomResult = await runModule("sbom", options.env, options.config);
+    moduleResults.push(sbomResult);
+    options.onModuleComplete?.(sbomResult);
   }
 
-  if (options.verbose) {
+  if (options.verbose && !options.onModuleStart) {
     process.stdout.write("\n\n");
   }
 
