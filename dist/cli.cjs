@@ -21883,15 +21883,30 @@ init_fs();
 
 // src/utils/patterns.ts
 var SECRET_PATTERNS = [
-  { id: "secret-aws-key", name: "AWS access key", regex: /AKIA[0-9A-Z]{16}/, cwe: "CWE-798" },
+  {
+    id: "secret-aws-key",
+    name: "AWS access key",
+    regex: /AKIA[0-9A-Z]{16}/,
+    cwe: "CWE-798"
+  },
   {
     id: "secret-aws-secret",
     name: "AWS secret key",
     regex: /(?<![A-Za-z0-9])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])/,
     cwe: "CWE-798"
   },
-  { id: "secret-github-pat", name: "GitHub personal token", regex: /ghp_[A-Za-z0-9]{36}/, cwe: "CWE-798" },
-  { id: "secret-github-app", name: "GitHub App token", regex: /ghs_[A-Za-z0-9]{36}/, cwe: "CWE-798" },
+  {
+    id: "secret-github-pat",
+    name: "GitHub personal token",
+    regex: /ghp_[A-Za-z0-9]{36}/,
+    cwe: "CWE-798"
+  },
+  {
+    id: "secret-github-app",
+    name: "GitHub App token",
+    regex: /ghs_[A-Za-z0-9]{36}/,
+    cwe: "CWE-798"
+  },
   {
     id: "secret-npm-token",
     name: "npm auth token",
@@ -21904,9 +21919,24 @@ var SECRET_PATTERNS = [
     regex: /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/,
     cwe: "CWE-798"
   },
-  { id: "secret-pem", name: "Private key (PEM)", regex: /-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----/, cwe: "CWE-321" },
-  { id: "secret-ssh-key", name: "SSH private key", regex: /-----BEGIN OPENSSH PRIVATE KEY-----/, cwe: "CWE-321" },
-  { id: "secret-slack-token", name: "Slack token", regex: /xox[baprs]-[A-Za-z0-9-]{10,}/, cwe: "CWE-798" },
+  {
+    id: "secret-pem",
+    name: "Private key (PEM)",
+    regex: /-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----/,
+    cwe: "CWE-321"
+  },
+  {
+    id: "secret-ssh-key",
+    name: "SSH private key",
+    regex: /-----BEGIN OPENSSH PRIVATE KEY-----/,
+    cwe: "CWE-321"
+  },
+  {
+    id: "secret-slack-token",
+    name: "Slack token",
+    regex: /xox[baprs]-[A-Za-z0-9-]{10,}/,
+    cwe: "CWE-798"
+  },
   {
     id: "secret-stripe-key",
     name: "Stripe API key",
@@ -21968,10 +21998,10 @@ var SAST_PATTERNS = [
   {
     id: "sast-proto-pollution",
     name: "Prototype pollution risk",
-    regex: /\[(?:req\.|res\.|body\.|params\.|query\.|input\.|data\.)?[\w.]+\]\s*=/,
+    regex: /\[(?:req\.|res\.|body\.|params\.|query\.|input\.|data\.)[\w.]+\]\s*=/,
     severity: "warn",
     cwe: "CWE-1321",
-    description: "Setting a property via computed key may allow prototype pollution if the key is user-controlled."
+    description: "Setting a property via user-controlled computed key may allow prototype pollution. Validate or sanitize the key."
   },
   {
     id: "sast-path-traversal",
@@ -22073,7 +22103,15 @@ var TYPOSQUATTING_TARGETS = [
   "rxjs",
   "ramda"
 ];
-var SUSPICIOUS_URL_PATTERNS = [/git\+https?:\/\//, /git\+ssh:\/\//, /github:/, /gitlab:/, /bitbucket:/, /file:/, /link:/];
+var SUSPICIOUS_URL_PATTERNS = [
+  /git\+https?:\/\//,
+  /git\+ssh:\/\//,
+  /resolved:\s*github:/,
+  /resolved:\s*gitlab:/,
+  /resolved:\s*bitbucket:/,
+  /resolved:\s*file:/,
+  /resolved:\s*link:/
+];
 
 // src/modules/m12-container.ts
 var REQUIRED_DOCKERIGNORE = [".git", ".env", ".env.*", "*.key", "*.pem", "node_modules", "dist", ".github", "test", "coverage"];
@@ -22713,19 +22751,30 @@ function normalizeLicenses(value) {
   }
   return value.split(/\s+(?:OR|AND)\s+|\//).map((part) => part.replace(/[()]/g, "").trim()).filter(Boolean);
 }
+async function packageHasLicenseFile(packagePath) {
+  const licenseFiles = [
+    "LICENSE",
+    "LICENSE.md",
+    "LICENSE.txt",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "LICENCE",
+    "LICENCE.md",
+    "COPYING"
+  ];
+  for (const file of licenseFiles) {
+    if (await exists(import_node_path13.default.join(packagePath, file))) {
+      return true;
+    }
+  }
+  return false;
+}
 async function runLicense(env2, config) {
   const startTime = beginModule();
   const findings = [];
   const packages = await listInstalledPackages(env2);
   const blocklist = new Set(
-    (Array.isArray(config.modules?.license?.options?.blocklist) ? config.modules?.license?.options?.blocklist : [
-      "GPL-2.0",
-      "GPL-3.0",
-      "AGPL-3.0",
-      "LGPL-2.0",
-      "LGPL-2.1",
-      "LGPL-3.0"
-    ]).filter((value) => typeof value === "string")
+    (Array.isArray(config.modules?.license?.options?.blocklist) ? config.modules?.license?.options?.blocklist : ["GPL-2.0", "GPL-3.0", "AGPL-3.0", "LGPL-2.0", "LGPL-2.1", "LGPL-3.0"]).filter((value) => typeof value === "string")
   );
   const allowlist = new Set(
     (Array.isArray(config.modules?.license?.options?.allowlist) ? config.modules?.license?.options?.allowlist : ["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"]).filter((value) => typeof value === "string")
@@ -22736,8 +22785,11 @@ async function runLicense(env2, config) {
     license: pkg.license ?? null,
     homepage: pkg.homepage ?? null
   }));
-  await writeFile(import_node_path13.default.resolve(env2.root, DEFAULT_LICENSE_REPORT_PATH), `${JSON.stringify(report, null, 2)}
-`);
+  await writeFile(
+    import_node_path13.default.resolve(env2.root, DEFAULT_LICENSE_REPORT_PATH),
+    `${JSON.stringify(report, null, 2)}
+`
+  );
   for (const pkg of packages) {
     const licenses = normalizeLicenses(pkg.license);
     if (licenses.some((license) => blocklist.has(license))) {
@@ -22751,14 +22803,18 @@ async function runLicense(env2, config) {
       );
     }
     if (pkg.direct && licenses.length === 0) {
-      findings.push(
-        createFinding(config, "license", {
-          id: "LC-002",
-          severity: "warn",
-          title: `${pkg.name}@${pkg.version} has no license field`,
-          description: "Direct dependencies without a license field are legally ambiguous and should be reviewed before use."
-        })
-      );
+      const packagePath = import_node_path13.default.resolve(env2.root, "node_modules", pkg.name);
+      const hasLicenseFile = await packageHasLicenseFile(packagePath);
+      if (!hasLicenseFile) {
+        findings.push(
+          createFinding(config, "license", {
+            id: "LC-002",
+            severity: "info",
+            title: `${pkg.name}@${pkg.version} has no license information`,
+            description: "Direct dependencies without a license field or LICENSE file are legally ambiguous and should be reviewed before use."
+          })
+        );
+      }
     }
     if (pkg.direct && licenses.length > 0 && !licenses.some((license) => allowlist.has(license)) && !licenses.some((license) => blocklist.has(license))) {
       findings.push(
@@ -24004,7 +24060,10 @@ var import_semver2 = __toESM(require_semver2(), 1);
 function levenshtein(left, right) {
   const rows = left.length + 1;
   const cols = right.length + 1;
-  const matrix = Array.from({ length: rows }, () => new Array(cols).fill(0));
+  const matrix = Array.from(
+    { length: rows },
+    () => new Array(cols).fill(0)
+  );
   for (let row = 0; row < rows; row += 1) {
     matrix[row][0] = row;
   }
@@ -24030,7 +24089,9 @@ function getInstalledVersionInfo(packageInfo, spec) {
   if (Object.hasOwn(packageInfo.versions, spec)) {
     return spec;
   }
-  const available = Object.keys(packageInfo.versions).filter((version) => import_semver2.default.valid(version));
+  const available = Object.keys(packageInfo.versions).filter(
+    (version) => import_semver2.default.valid(version)
+  );
   const matched = import_semver2.default.maxSatisfying(available, spec);
   return matched ?? packageInfo["dist-tags"].latest;
 }
@@ -24038,20 +24099,38 @@ async function runSupplychain(env2, config) {
   const startTime = beginModule();
   const findings = [];
   const directDependencies = getDirectDependencies(env2);
-  const uniquePackages = [...new Set(directDependencies.map((dependency) => dependency.name))];
+  const uniquePackages = [
+    ...new Set(directDependencies.map((dependency) => dependency.name))
+  ];
   if (uniquePackages.length === 0) {
     return finishModule({ id: "supplychain", startTime, findings });
   }
   const registry = config.registry ?? "https://registry.npmjs.org";
-  const packageInfoByName = await batchPackageInfo(env2.root, registry, uniquePackages, config.cacheDir);
-  const downloadsByName = await batchWeeklyDownloads(env2.root, uniquePackages, config.cacheDir);
-  const minWeeklyDownloads = Number(config.modules?.supplychain?.options?.minWeeklyDownloads ?? 500);
-  const maxPackageAgeDays = Number(config.modules?.supplychain?.options?.maxPackageAgeDays ?? 7);
+  const packageInfoByName = await batchPackageInfo(
+    env2.root,
+    registry,
+    uniquePackages,
+    config.cacheDir
+  );
+  const downloadsByName = await batchWeeklyDownloads(
+    env2.root,
+    uniquePackages,
+    config.cacheDir
+  );
+  const minWeeklyDownloads = Number(
+    config.modules?.supplychain?.options?.minWeeklyDownloads ?? 500
+  );
+  const maxPackageAgeDays = Number(
+    config.modules?.supplychain?.options?.maxPackageAgeDays ?? 7
+  );
   const projectScope = typeof env2.packageJson.name === "string" && env2.packageJson.name.startsWith("@") ? env2.packageJson.name.split("/")[0] : void 0;
   for (const dependency of directDependencies) {
     const packageInfo = packageInfoByName[dependency.name];
     const weeklyDownloads = downloadsByName[dependency.name];
-    const installedVersion = getInstalledVersionInfo(packageInfo, dependency.version);
+    const installedVersion = getInstalledVersionInfo(
+      packageInfo,
+      dependency.version
+    );
     const versionInfo = installedVersion && packageInfo ? packageInfo.versions[installedVersion] : void 0;
     if (!packageInfo) {
       continue;
@@ -24137,11 +24216,11 @@ async function runSupplychain(env2, config) {
         })
       );
     }
-    if (typeof weeklyDownloads === "number" && weeklyDownloads > 1e6 && (packageInfo.maintainers?.length ?? 0) === 1) {
+    if (typeof weeklyDownloads === "number" && weeklyDownloads > 1e6 && weeklyDownloads < 1e7 && (packageInfo.maintainers?.length ?? 0) === 1) {
       findings.push(
         createFinding(config, "supplychain", {
           id: "SC-007",
-          severity: "warn",
+          severity: "info",
           title: `${dependency.name} has a single-maintainer concentration risk`,
           description: `${dependency.name} has more than one million weekly downloads but only one listed maintainer. Review whether this dependency creates a critical supply-chain concentration risk.`,
           file: "package.json"
