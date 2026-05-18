@@ -33,7 +33,7 @@
     "commander": "14.0.3",
     "fast-glob": "3.3.3",
     "figures": "6.1.0",
-    "ini": "5.0.0",
+    "ini": "7.0.0",
     "js-yaml": "4.1.1",
     "semver": "7.7.4",
     "wrap-ansi": "9.0.2"
